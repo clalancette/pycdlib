@@ -1,5 +1,24 @@
 Changelog for PyCdlib
 
+1.23.0 (2026-12-09)
+-------------------
+* Add a joliet_long option to the PyCdlib constructor to allow Joliet names of up to 103 characters, and a utils.joliet_max_name_length() helper
+* Count the Joliet name length in UCS-2 characters, so names with non-ASCII characters are no longer rejected early
+* Reject duplicate ISO9660, Joliet, and UDF names when adding entries, instead of silently chaining or replacing the existing entry
+* Make adds that touch several trees (ISO9660, Joliet, UDF, El Torito) fail without leaving partial changes behind
+* Fix rm_file() removing every zero-byte file and symlink on a parsed ISO
+* Allow the in-place rm_file() to identify the file by Rock Ridge, Joliet, or UDF path, and give a usable error for boot images
+* Split hard links to large files into multi-extent chunks like add_fp() does
+* Free the boot image in rm_eltorito() when nothing else links to it
+* Check an El Torito hard-drive MBR before adding the boot info table, and leave the ISO unchanged when El Torito input is rejected
+* Support modifying a UDF ISO that carries three anchors
+* Clamp UDF reads and descriptor lengths to the data available in the ISO; reported by john-lawniczak
+* Validate record lengths while parsing so that malformed ISOs raise PyCdlibInvalidISO rather than struct.error, IndexError, ValueError, or KeyError
+* Fix parsing and writing of the extent type in UDF short and long allocation descriptors
+* In pycdlib-genisoimage, support -joliet-long, fix ISO9660 name collision mangling, merge same-named directories across inputs, detect Joliet and UDF name clashes, keep symlinks only with Rock Ridge, and fix nested El Torito boot image and catalog paths
+* Make facade.iso_path_to_rr_name() private
+* Convert the docstrings to Google style and generate the API reference with Sphinx
+
 1.22.0 (2026-10-09)
 -------------------
 * Fix a potential infinite loop in UDF File Entry parsing; pointed out by R0ck3t (zhangyan8216 on GitHub)
