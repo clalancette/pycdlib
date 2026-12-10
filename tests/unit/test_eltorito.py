@@ -33,6 +33,22 @@ def test_eltorito_bit_parse_initialized_twice():
         bit.parse(pvd, b'\x10\x00\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00', ino)
     assert(str(excinfo.value) == 'This Eltorito Boot Info Table is already initialized')
 
+def test_eltorito_bit_parse_too_short():
+    pvd = pycdlib.headervd.PrimaryOrSupplementaryVD(pycdlib.headervd.VOLUME_DESCRIPTOR_TYPE_PRIMARY)
+    pvd.new(0, b'', b'', 0, 0, 2048, b'', b'', b'', b'', b'', b'', b'', 0.0, b'', False, 1, b'')
+    pvd.set_extent_location(16)
+
+    ino = pycdlib.inode.Inode()
+    ino.new(0, None, False, 0)
+    ino.set_extent_location(17)
+
+    bit = pycdlib.eltorito.EltoritoBootInfoTable()
+
+    # A boot file shorter than the 16-byte header cannot hold a Boot Info
+    # Table, so parse() reports that instead of raising struct.error on the
+    # truncated buffer.
+    assert bit.parse(pvd, b'\x10\x00\x00\x00\x11\x00\x00', ino) is False
+
 def test_eltorito_bit_new_initialized_twice():
     pvd = pycdlib.headervd.PrimaryOrSupplementaryVD(pycdlib.headervd.VOLUME_DESCRIPTOR_TYPE_PRIMARY)
     pvd.new(0, b'', b'', 0, 0, 2048, b'', b'', b'', b'', b'', b'', b'', 0.0, b'', False, 1, b'')
