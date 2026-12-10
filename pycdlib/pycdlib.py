@@ -6815,11 +6815,6 @@ class PyCdlib:
         else:
             if rec.parent is None:
                 return '/'
-            if encoding is None:
-                if rec.file_ident is not None:
-                    encoding = rec.file_ident.encoding
-                else:
-                    encoding = 'utf-8'
             udf_rec = rec  # type: Optional[udfmod.UDFFileEntry]
             while udf_rec is not None:
                 ident = udf_rec.file_identifier()
@@ -6827,7 +6822,15 @@ class PyCdlib:
                     name = b''
                 else:
                     name = ident
-                names.insert(0, name.decode(encoding))
+                # Each UDF name is either 8-bit or 16-bit encoded on its own,
+                # so a path can mix both.
+                name_encoding = encoding
+                if name_encoding is None:
+                    if udf_rec.file_ident is not None:
+                        name_encoding = udf_rec.file_ident.encoding
+                    else:
+                        name_encoding = 'utf-8'
+                names.insert(0, name.decode(name_encoding))
                 udf_rec = udf_rec.parent
 
         # Return the encoded version.

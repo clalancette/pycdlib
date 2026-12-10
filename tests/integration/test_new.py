@@ -4745,6 +4745,31 @@ def test_new_walk_with_non_utf8_directory_name():
     ])
     iso2.close()
 
+def test_new_walk_udf_mixed_name_encodings():
+    # A UDF path can mix 8-bit and 16-bit encoded names; each component of
+    # the path yielded by walk() has to be decoded with its own encoding.
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_directory('/DIR1', udf_path='/caf\u00e9')
+    iso.add_directory('/DIR1/SUB', udf_path='/caf\u00e9/\u65e5\u672c')
+    iso.add_directory('/DIR2', udf_path='/\u65e5\u672c')
+    iso.add_directory('/DIR2/SUB', udf_path='/\u65e5\u672c/abc')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(out)
+    walked = sorted(iso2.walk(udf_path='/'))
+    assert(walked == [
+        ('/', ['\u65e5\u672c', 'caf\u00e9'], []),
+        ('/caf\u00e9', ['\u65e5\u672c'], []),
+        ('/caf\u00e9/\u65e5\u672c', [], []),
+        ('/\u65e5\u672c', ['abc'], []),
+        ('/\u65e5\u672c/abc', [], []),
+    ])
+    iso2.close()
+
 def test_new_set_hidden_file():
     iso = pycdlib.PyCdlib()
     iso.new()
