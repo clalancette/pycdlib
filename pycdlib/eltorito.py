@@ -62,9 +62,8 @@ class EltoritoBootInfoTable:
         """
         if self._initialized:
             raise pycdlibexception.PyCdlibInternalError('This Eltorito Boot Info Table is already initialized')
-        # A boot file shorter than the header cannot contain a Boot Info
-        # Table, so this is not one.  Without this check struct.unpack_from
-        # below raises a bare struct.error on a truncated boot file.
+        # Data shorter than the header cannot contain a Boot Info Table, so
+        # this is not one.
         if len(datastr) < self.header_length():
             return False
         # http://xpt.sourceforge.net/techdocs/media/cd/cd09-BootableCDs/
