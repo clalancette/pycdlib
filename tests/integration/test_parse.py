@@ -3982,6 +3982,25 @@ def test_parse_eltorito_boot_catalog_unterminated_runs_out_of_iso(tmpdir):
         iso.open(outfile)
     assert(str(excinfo.value) == 'El Torito Boot Catalog extends past the end of the ISO')
 
+@pytest.mark.parametrize('extra', [0, 8])
+def test_parse_eltorito_boot_file_past_end_of_iso(tmpdir, extra):
+    outfile = _make_eltorito_iso(tmpdir, 'bootfilepastend')
+
+    iso = pycdlib.PyCdlib()
+    iso.open(outfile)
+    boot_extent = iso.eltorito_boot_catalog.initial_entry.inode.extent_location()
+    iso.close()
+
+    # Truncate the ISO so that there are fewer bytes at the boot file than
+    # the Boot Info Table check reads.
+    with open(outfile, 'r+b') as fp:
+        fp.truncate(boot_extent*2048 + extra)
+
+    iso = pycdlib.PyCdlib()
+    iso.open(outfile)
+    assert(iso.eltorito_boot_catalog.initial_entry.inode.boot_info_table is None)
+    iso.close()
+
 # The unbounded-allocation tests below use BOGUS_LENGTH, MAX_ALLOWED_PEAK, and
 # open_measuring_peak() out of test_common.py.  The two matching tests for the
 # isohybrid GPT live in test_new.py, since their ISOs are built with pycdlib
