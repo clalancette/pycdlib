@@ -1369,6 +1369,9 @@ class PyCdlib:
         all_extent_to_dr = {}  # type: Dict[int, dr.DirectoryRecord]
         is_pvd = vd.is_pvd()
         root_dir_record = vd.root_directory_record()
+        # Every valid path table has at least the record for the root.
+        if not path_table_records:
+            raise pycdlibexception.PyCdlibInvalidISO('Path table has no records')
         root_dir_record.set_ptr(path_table_records[0])
         interchange_level = 1
         parent_links = []
