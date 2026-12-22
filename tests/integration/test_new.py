@@ -10230,6 +10230,26 @@ def test_new_isohybrid_gpt_parts_before_start_of_iso(tmpdir):
         iso.open(outfile)
     assert(str(excinfo.value) == 'Secondary GPT partition entries start before the start of the ISO')
 
+@pytest.mark.parametrize('joliet,vd_extent', [(None, 16), (3, 17)])
+def test_new_empty_path_table(joliet, vd_extent):
+    iso = pycdlib.PyCdlib()
+    iso.new(joliet=joliet)
+
+    out = io.BytesIO()
+    iso.write_fp(out)
+
+    iso.close()
+
+    # Zero the path table size (little-endian at offset 132, big-endian at
+    # 136) of the PVD or the Joliet SVD, leaving a path table with no records.
+    out.seek(vd_extent*2048 + 132)
+    out.write(b'\x00' * 8)
+
+    iso2 = pycdlib.PyCdlib()
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
+        iso2.open_fp(out)
+    assert(str(excinfo.value) == 'Path table has no records')
+
 def test_new_eltorito_hide_boot_then_rm_eltorito():
     # Regression test: hiding every directory record view of the boot image
     # with rm_hard_link and then calling rm_eltorito left the boot image's
