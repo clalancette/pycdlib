@@ -6627,6 +6627,23 @@ def test_new_udf_onefileonedir():
 
     iso.close()
 
+# '\xe9' is stored as latin-1 and '\u65e5' as UTF-16.
+@pytest.mark.parametrize('name', ['caf\xe9', '\u65e5\u672c'])
+def test_new_udf_rm_directory_non_ascii(name):
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_directory('/DIR1', udf_path='/' + name)
+
+    iso.rm_directory('/DIR1', udf_path='/' + name)
+
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso.open_fp(out)
+    assert(list(iso.walk(udf_path='/')) == [('/', [], [])])
+    iso.close()
+
 def test_new_udf_rm_file():
     iso = pycdlib.PyCdlib()
     iso.new(udf='2.60')

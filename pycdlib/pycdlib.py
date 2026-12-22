@@ -6047,7 +6047,10 @@ class PyCdlib:
 
             (udf_name, udf_parent) = self._udf_name_and_parent_from_path(udf_path_bytes)
 
-            num_extents_to_remove = udf_parent.remove_file_ident_desc_by_name(udf_name,
+            # The identifiers are stored in the encoding of the File Identifier
+            # Descriptor, which only matches the UTF-8 path for ASCII names.
+            udf_ident = udf_parent.find_file_ident_desc_by_name(udf_name)
+            num_extents_to_remove = udf_parent.remove_file_ident_desc_by_name(udf_ident.fi,
                                                                               self.logical_block_size)
             # Remove space (if necessary) in the parent File Identifier
             # Descriptor area.
