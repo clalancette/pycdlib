@@ -2,6 +2,7 @@
 
 import io
 import os
+import shutil
 import sys
 import struct
 import tracemalloc
@@ -34,6 +35,13 @@ def find_executable(executable):
             if os.path.isfile(f):
                 return f
     return None
+
+# Most of the parse and hybrid tests have genisoimage make the ISO that they
+# start from.  There is no genisoimage for Windows, so skip those tests there.
+# Everywhere else it is required, so that a missing or broken genisoimage makes
+# the tests fail rather than silently not run.
+needs_genisoimage = pytest.mark.skipif(sys.platform == 'win32' and shutil.which('genisoimage') is None,
+                                       reason='genisoimage not installed')
 
 # The lengths in ISO metadata are 32-bit values that come straight off of the
 # disk, so a corrupt or malicious ISO can claim that a structure is up to 4 GB

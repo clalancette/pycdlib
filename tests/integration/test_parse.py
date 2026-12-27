@@ -39,6 +39,7 @@ def test_parse_invalid_file(tmpdir):
     with pytest.raises(TypeError):
         iso.open(None)
 
+@needs_genisoimage
 def test_parse_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('nofiles')
@@ -48,6 +49,7 @@ def test_parse_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_nofiles)
 
+@needs_genisoimage
 def test_parse_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onefile')
@@ -59,6 +61,7 @@ def test_parse_onefile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_onefile)
 
+@needs_genisoimage
 def test_parse_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onedir')
@@ -69,6 +72,7 @@ def test_parse_onedir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_onedir)
 
+@needs_genisoimage
 def test_parse_twofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twofile')
@@ -82,6 +86,7 @@ def test_parse_twofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_twofiles)
 
+@needs_genisoimage
 def test_parse_twodirs(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onefileonedir')
@@ -93,6 +98,7 @@ def test_parse_twodirs(tmpdir):
 
     do_a_test(tmpdir, outfile, check_twodirs)
 
+@needs_genisoimage
 def test_parse_onefileonedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onefileonedir')
@@ -105,6 +111,7 @@ def test_parse_onefileonedir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_onefileonedir)
 
+@needs_genisoimage
 def test_parse_onefile_onedirwithfile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onefileonedirwithfile')
@@ -119,6 +126,7 @@ def test_parse_onefile_onedirwithfile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_onefile_onedirwithfile)
 
+@needs_genisoimage
 def test_parse_tendirs(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('tendirs')
@@ -131,6 +139,7 @@ def test_parse_tendirs(tmpdir):
 
     do_a_test(tmpdir, outfile, check_tendirs)
 
+@needs_genisoimage
 def test_parse_dirs_overflow_ptr_extent(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('manydirs')
@@ -143,6 +152,7 @@ def test_parse_dirs_overflow_ptr_extent(tmpdir):
 
     do_a_test(tmpdir, outfile, check_dirs_overflow_ptr_extent)
 
+@needs_genisoimage
 def test_parse_dirs_just_short_ptr_extent(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('manydirs')
@@ -155,6 +165,7 @@ def test_parse_dirs_just_short_ptr_extent(tmpdir):
 
     do_a_test(tmpdir, outfile, check_dirs_just_short_ptr_extent)
 
+@needs_genisoimage
 def test_parse_twoextentfile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('bigfile')
@@ -173,6 +184,7 @@ def test_parse_twoextentfile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_twoextentfile)
 
+@needs_genisoimage
 def test_parse_twoleveldeepdir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twoleveldeep')
@@ -184,6 +196,7 @@ def test_parse_twoleveldeepdir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_twoleveldeepdir)
 
+@needs_genisoimage
 def test_parse_twoleveldeepfile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twoleveldeepfile')
@@ -197,6 +210,7 @@ def test_parse_twoleveldeepfile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_twoleveldeepfile)
 
+@needs_genisoimage
 def test_parse_joliet_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('joliet')
@@ -206,6 +220,7 @@ def test_parse_joliet_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_nofiles)
 
+@needs_genisoimage
 def test_parse_joliet_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('joliet')
@@ -216,6 +231,7 @@ def test_parse_joliet_onedir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_onedir)
 
+@needs_genisoimage
 def test_parse_joliet_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietfile')
@@ -227,6 +243,7 @@ def test_parse_joliet_onefile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_onefile)
 
+@needs_genisoimage
 def test_parse_joliet_onefileonedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietfile')
@@ -239,6 +256,7 @@ def test_parse_joliet_onefileonedir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_onefileonedir)
 
+@needs_genisoimage
 def test_parse_eltorito_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -251,6 +269,7 @@ def test_parse_eltorito_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_nofiles)
 
+@needs_genisoimage
 def test_parse_eltorito_twofile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritotwofile')
@@ -265,6 +284,7 @@ def test_parse_eltorito_twofile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_twofile)
 
+@needs_genisoimage
 def test_parse_rr_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrnofiles')
@@ -274,6 +294,7 @@ def test_parse_rr_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_nofiles)
 
+@needs_genisoimage
 def test_parse_rr_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rronefile')
@@ -285,6 +306,7 @@ def test_parse_rr_onefile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_onefile)
 
+@needs_genisoimage
 def test_parse_rr_twofile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrtwofile')
@@ -298,6 +320,7 @@ def test_parse_rr_twofile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_twofile)
 
+@needs_genisoimage
 def test_parse_rr_onefileonedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rronefileonedir')
@@ -310,6 +333,7 @@ def test_parse_rr_onefileonedir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_onefileonedir)
 
+@needs_genisoimage
 def test_parse_rr_onefileonedirwithfile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rronefileonedirwithfile')
@@ -324,6 +348,7 @@ def test_parse_rr_onefileonedirwithfile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_onefileonedirwithfile)
 
+@needs_genisoimage
 def test_parse_rr_symlink(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrsymlink')
@@ -339,6 +364,7 @@ def test_parse_rr_symlink(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_symlink)
 
+@needs_genisoimage
 def test_parse_rr_symlink2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrsymlink2')
@@ -355,6 +381,7 @@ def test_parse_rr_symlink2(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_symlink2)
 
+@needs_genisoimage
 def test_parse_rr_symlink_dot(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrsymlinkdot')
@@ -368,6 +395,7 @@ def test_parse_rr_symlink_dot(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_symlink_dot)
 
+@needs_genisoimage
 def test_parse_rr_symlink_dotdot(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrsymlinkdotdot')
@@ -381,6 +409,7 @@ def test_parse_rr_symlink_dotdot(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_symlink_dotdot)
 
+@needs_genisoimage
 def test_parse_rr_symlink_broken(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrsymlinkbroken')
@@ -394,6 +423,7 @@ def test_parse_rr_symlink_broken(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_symlink_broken)
 
+@needs_genisoimage
 def test_parse_alternating_subdir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('alternating')
@@ -413,6 +443,7 @@ def test_parse_alternating_subdir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_alternating_subdir)
 
+@needs_genisoimage
 def test_parse_rr_verylongname(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrverylongname')
@@ -424,6 +455,7 @@ def test_parse_rr_verylongname(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_verylongname)
 
+@needs_genisoimage
 def test_parse_rr_verylongname_joliet(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrverylongname')
@@ -435,6 +467,7 @@ def test_parse_rr_verylongname_joliet(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_verylongname_joliet)
 
+@needs_genisoimage
 def test_parse_rr_manylongname(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrmanylongname')
@@ -458,6 +491,7 @@ def test_parse_rr_manylongname(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_manylongname)
 
+@needs_genisoimage
 def test_parse_rr_manylongname2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrmanylongname2')
@@ -483,6 +517,7 @@ def test_parse_rr_manylongname2(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_manylongname2)
 
+@needs_genisoimage
 def test_parse_joliet_and_rr_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietandrrnofiles')
@@ -492,6 +527,7 @@ def test_parse_joliet_and_rr_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_and_rr_nofiles)
 
+@needs_genisoimage
 def test_parse_joliet_and_rr_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietandrronefile')
@@ -503,6 +539,7 @@ def test_parse_joliet_and_rr_onefile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_and_rr_onefile)
 
+@needs_genisoimage
 def test_parse_joliet_and_rr_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietandrronedir')
@@ -513,6 +550,7 @@ def test_parse_joliet_and_rr_onedir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_and_rr_onedir)
 
+@needs_genisoimage
 def test_parse_rr_and_eltorito_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrandeltoritonofiles')
@@ -525,6 +563,7 @@ def test_parse_rr_and_eltorito_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_and_eltorito_nofiles)
 
+@needs_genisoimage
 def test_parse_rr_and_eltorito_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrandeltoritoonefile')
@@ -539,6 +578,7 @@ def test_parse_rr_and_eltorito_onefile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_and_eltorito_onefile)
 
+@needs_genisoimage
 def test_parse_rr_and_eltorito_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrandeltoritoonedir')
@@ -552,6 +592,7 @@ def test_parse_rr_and_eltorito_onedir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_and_eltorito_onedir)
 
+@needs_genisoimage
 def test_parse_joliet_and_eltorito_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietandeltoritonofiles')
@@ -564,6 +605,7 @@ def test_parse_joliet_and_eltorito_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_and_eltorito_nofiles)
 
+@needs_genisoimage
 def test_parse_joliet_and_eltorito_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietandeltoritoonefile')
@@ -578,6 +620,7 @@ def test_parse_joliet_and_eltorito_onefile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_and_eltorito_onefile)
 
+@needs_genisoimage
 def test_parse_joliet_and_eltorito_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietandeltoritoonedir')
@@ -593,6 +636,7 @@ def test_parse_joliet_and_eltorito_onedir(tmpdir):
 
 @pytest.mark.skipif(find_executable('isohybrid') is None,
                     reason='syslinux not installed')
+@needs_genisoimage
 def test_parse_isohybrid(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('isohybrid')
@@ -610,6 +654,7 @@ def test_parse_isohybrid(tmpdir):
 
 @pytest.mark.skipif(find_executable('isohybrid') is None,
                     reason='syslinux not installed')
+@needs_genisoimage
 def test_parse_isohybrid_uefi(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('isohybriduefi')
@@ -634,6 +679,7 @@ def test_parse_isohybrid_uefi(tmpdir):
 
 @pytest.mark.skipif(find_executable('isohybrid') is None,
                     reason='syslinux not installed')
+@needs_genisoimage
 def test_parse_isohybrid_mac_uefi(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('isohybridmacuefi')
@@ -660,6 +706,7 @@ def test_parse_isohybrid_mac_uefi(tmpdir):
 
     do_a_test(tmpdir, outfile, check_isohybrid_mac_uefi)
 
+@needs_genisoimage
 def test_parse_joliet_rr_and_eltorito_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietrrandeltoritonofiles')
@@ -672,6 +719,7 @@ def test_parse_joliet_rr_and_eltorito_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_rr_and_eltorito_nofiles)
 
+@needs_genisoimage
 def test_parse_joliet_rr_and_eltorito_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietrrandeltoritoonefile')
@@ -686,6 +734,7 @@ def test_parse_joliet_rr_and_eltorito_onefile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_rr_and_eltorito_onefile)
 
+@needs_genisoimage
 def test_parse_joliet_rr_and_eltorito_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietrrandeltoritoonedir')
@@ -699,6 +748,7 @@ def test_parse_joliet_rr_and_eltorito_onedir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_rr_and_eltorito_onedir)
 
+@needs_genisoimage
 def test_parse_rr_deep_dir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrdeep')
@@ -709,6 +759,7 @@ def test_parse_rr_deep_dir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_deep_dir)
 
+@needs_genisoimage
 def test_parse_rr_deep(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrdeep')
@@ -721,6 +772,7 @@ def test_parse_rr_deep(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_deep)
 
+@needs_genisoimage
 def test_parse_rr_deep2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrdeep')
@@ -733,6 +785,7 @@ def test_parse_rr_deep2(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_deep2)
 
+@needs_genisoimage
 def test_parse_xa_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xa')
@@ -742,6 +795,7 @@ def test_parse_xa_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_xa_nofiles)
 
+@needs_genisoimage
 def test_parse_xa_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xa')
@@ -753,6 +807,7 @@ def test_parse_xa_onefile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_xa_onefile)
 
+@needs_genisoimage
 def test_parse_xa_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xa')
@@ -763,6 +818,7 @@ def test_parse_xa_onedir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_xa_onedir)
 
+@needs_genisoimage
 def test_parse_sevendeepdirs(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('sevendeepdirs')
@@ -776,6 +832,7 @@ def test_parse_sevendeepdirs(tmpdir):
 
     do_a_test(tmpdir, outfile, check_sevendeepdirs)
 
+@needs_genisoimage
 def test_parse_xa_joliet_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xajoliet')
@@ -785,6 +842,7 @@ def test_parse_xa_joliet_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_xa_joliet_nofiles)
 
+@needs_genisoimage
 def test_parse_xa_joliet_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xajolietonefile')
@@ -796,6 +854,7 @@ def test_parse_xa_joliet_onefile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_xa_joliet_onefile)
 
+@needs_genisoimage
 def test_parse_xa_joliet_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xajolietonefile')
@@ -806,6 +865,7 @@ def test_parse_xa_joliet_onedir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_xa_joliet_onedir)
 
+@needs_genisoimage
 def test_parse_iso_level4_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('isolevel4nofiles')
@@ -815,6 +875,7 @@ def test_parse_iso_level4_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_isolevel4_nofiles)
 
+@needs_genisoimage
 def test_parse_iso_level4_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('isolevel4onefile')
@@ -826,6 +887,7 @@ def test_parse_iso_level4_onefile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_isolevel4_onefile)
 
+@needs_genisoimage
 def test_parse_iso_level4_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('isolevel4onedir')
@@ -836,6 +898,7 @@ def test_parse_iso_level4_onedir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_isolevel4_onedir)
 
+@needs_genisoimage
 def test_parse_iso_level4_eltorito(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('isolevel4eltorito')
@@ -848,6 +911,7 @@ def test_parse_iso_level4_eltorito(tmpdir):
 
     do_a_test(tmpdir, outfile, check_isolevel4_eltorito)
 
+@needs_genisoimage
 def test_parse_everything(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('everything')
@@ -871,6 +935,7 @@ def test_parse_everything(tmpdir):
 
     do_a_test(tmpdir, outfile, check_everything)
 
+@needs_genisoimage
 def test_parse_rr_xa_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xarrnofiles')
@@ -880,6 +945,7 @@ def test_parse_rr_xa_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_xa_nofiles)
 
+@needs_genisoimage
 def test_parse_rr_xa_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xarronefile')
@@ -891,6 +957,7 @@ def test_parse_rr_xa_onefile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_xa_onefile)
 
+@needs_genisoimage
 def test_parse_rr_xa_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xarronefile')
@@ -901,6 +968,7 @@ def test_parse_rr_xa_onedir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_xa_onedir)
 
+@needs_genisoimage
 def test_parse_rr_joliet_symlink(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrsymlinkbroken')
@@ -916,6 +984,7 @@ def test_parse_rr_joliet_symlink(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_joliet_symlink)
 
+@needs_genisoimage
 def test_parse_rr_joliet_deep(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrjolietdeep')
@@ -926,6 +995,7 @@ def test_parse_rr_joliet_deep(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_joliet_deep)
 
+@needs_genisoimage
 def test_parse_eltorito_multi_boot(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('multiboot')
@@ -941,6 +1011,7 @@ def test_parse_eltorito_multi_boot(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_multi_boot)
 
+@needs_genisoimage
 def test_parse_eltorito_multi_boot_nonbootable(tmpdir):
     # El Torito uses a boot indicator of 0x00 both for a non-bootable section
     # entry and for the empty entry that terminates the boot catalog, so a
@@ -959,6 +1030,7 @@ def test_parse_eltorito_multi_boot_nonbootable(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_multi_boot_nonbootable)
 
+@needs_genisoimage
 def test_parse_eltorito_multi_boot_unterminated_catalog(tmpdir):
     # Some ISOs do not terminate the El Torito Boot Catalog with an empty
     # entry, and instead pad the rest of the extent with garbage.  The OpenBSD
@@ -988,6 +1060,7 @@ def test_parse_eltorito_multi_boot_unterminated_catalog(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_multi_boot)
 
+@needs_genisoimage
 def test_parse_eltorito_boot_table(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('boottable')
@@ -1000,6 +1073,7 @@ def test_parse_eltorito_boot_table(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_boot_info_table)
 
+@needs_genisoimage
 def test_parse_eltorito_boot_table_large(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('boottable')
@@ -1012,6 +1086,7 @@ def test_parse_eltorito_boot_table_large(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_boot_info_table_large)
 
+@needs_genisoimage
 def test_parse_hard_link(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('boottable')
@@ -1025,6 +1100,7 @@ def test_parse_hard_link(tmpdir):
 
     do_a_test(tmpdir, outfile, check_hard_link)
 
+@needs_genisoimage
 def test_parse_open_twice(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1044,6 +1120,7 @@ def test_parse_open_twice(tmpdir):
     iso.close()
 
 @uses_deprecated("get_and_write_fp")
+@needs_genisoimage
 def test_parse_get_and_write_fp_not_initialized(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1060,6 +1137,7 @@ def test_parse_get_and_write_fp_not_initialized(tmpdir):
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
 
 @uses_deprecated("get_and_write")
+@needs_genisoimage
 def test_parse_get_and_write_not_initialized(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1075,6 +1153,7 @@ def test_parse_get_and_write_not_initialized(tmpdir):
         iso.get_and_write('/FOO.;1', 'foo')
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
 
+@needs_genisoimage
 def test_parse_write_not_initialized(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1090,6 +1169,7 @@ def test_parse_write_not_initialized(tmpdir):
         iso.write('out.iso')
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
 
+@needs_genisoimage
 def test_parse_write_with_progress(tmpdir):
     test_parse_write_with_progress.num_progress_calls = 0
     test_parse_write_with_progress.done = 0
@@ -1118,6 +1198,7 @@ def test_parse_write_with_progress(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_parse_write_with_progress_three_arg(tmpdir):
     def _progress(done, total, opaque):
         assert(total == 73728)
@@ -1146,6 +1227,7 @@ def test_parse_write_with_progress_three_arg(tmpdir):
     iso.close()
 
 @uses_deprecated("get_entry")
+@needs_genisoimage
 def test_parse_get_entry(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twofile')
@@ -1172,6 +1254,7 @@ def test_parse_get_entry(tmpdir):
     iso.close()
 
 @uses_deprecated("get_entry")
+@needs_genisoimage
 def test_parse_get_entry_not_initialized(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twofile')
@@ -1189,6 +1272,7 @@ def test_parse_get_entry_not_initialized(tmpdir):
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
 
 @uses_deprecated("list_dir")
+@needs_genisoimage
 def test_parse_list_dir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twofile')
@@ -1209,6 +1293,7 @@ def test_parse_list_dir(tmpdir):
     iso.close()
 
 @uses_deprecated("list_dir")
+@needs_genisoimage
 def test_parse_list_dir_not_initialized(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twofile')
@@ -1228,6 +1313,7 @@ def test_parse_list_dir_not_initialized(tmpdir):
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
 
 @uses_deprecated("list_dir")
+@needs_genisoimage
 def test_parse_list_dir_not_dir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twofile')
@@ -1250,6 +1336,7 @@ def test_parse_list_dir_not_dir(tmpdir):
     iso.close()
 
 @uses_deprecated("get_and_write")
+@needs_genisoimage
 def test_parse_get_and_write(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1270,6 +1357,7 @@ def test_parse_get_and_write(tmpdir):
     with open(foofile, 'r') as infp:
         assert(infp.read() == 'f\n')
 
+@needs_genisoimage
 def test_parse_open_fp_twice(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1290,6 +1378,7 @@ def test_parse_open_fp_twice(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_parse_open_fp_seek(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1315,6 +1404,7 @@ def test_parse_open_fp_seek(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_parse_open_invalid_vd(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1336,6 +1426,7 @@ def test_parse_open_invalid_vd(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Valid ISO9660 filesystems must have at least one PVD')
 
+@needs_genisoimage
 def test_parse_same_dirname_different_parent(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('samedirnamedifferentparent')
@@ -1350,6 +1441,7 @@ def test_parse_same_dirname_different_parent(tmpdir):
 
     do_a_test(tmpdir, outfile, check_same_dirname_different_parent)
 
+@needs_genisoimage
 def test_parse_joliet_iso_level_4(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietisolevel4')
@@ -1362,6 +1454,7 @@ def test_parse_joliet_iso_level_4(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_isolevel4)
 
+@needs_genisoimage
 def test_parse_eltorito_nofiles_hide(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -1375,6 +1468,7 @@ def test_parse_eltorito_nofiles_hide(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_nofiles_hide)
 
+@needs_genisoimage
 def test_parse_eltorito_nofiles_hide_joliet(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -1388,6 +1482,7 @@ def test_parse_eltorito_nofiles_hide_joliet(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_and_eltorito_nofiles_hide)
 
+@needs_genisoimage
 def test_parse_eltorito_nofiles_hide_joliet_only(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -1401,6 +1496,7 @@ def test_parse_eltorito_nofiles_hide_joliet_only(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_and_eltorito_nofiles_hide_only)
 
+@needs_genisoimage
 def test_parse_eltorito_nofiles_hide_iso_only_joliet(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -1414,6 +1510,7 @@ def test_parse_eltorito_nofiles_hide_iso_only_joliet(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_and_eltorito_nofiles_hide_iso_only)
 
+@needs_genisoimage
 def test_parse_hard_link_reshuffle(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('boottable')
@@ -1426,6 +1523,7 @@ def test_parse_hard_link_reshuffle(tmpdir):
 
     do_a_test(tmpdir, outfile, check_hard_link_reshuffle)
 
+@needs_genisoimage
 def test_parse_open_invalid_pvd_ident(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1445,6 +1543,7 @@ def test_parse_open_invalid_pvd_ident(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Valid ISO9660 filesystems must have at least one PVD')
 
+@needs_genisoimage
 def test_parse_open_invalid_pvd_version(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1464,6 +1563,7 @@ def test_parse_open_invalid_pvd_version(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Invalid volume descriptor version 2')
 
+@needs_genisoimage
 def test_parse_open_invalid_pvd_unused1(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1483,6 +1583,7 @@ def test_parse_open_invalid_pvd_unused1(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'PVD flags field is not zero')
 
+@needs_genisoimage
 def test_parse_open_invalid_pvd_unused2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1502,6 +1603,7 @@ def test_parse_open_invalid_pvd_unused2(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'data in 2nd unused field not zero')
 
+@needs_genisoimage
 def test_parse_open_invalid_pvd_unused4(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1521,6 +1623,7 @@ def test_parse_open_invalid_pvd_unused4(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'data in 2nd unused field not zero')
 
+@needs_genisoimage
 def test_parse_open_invalid_pvd_unused5(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1541,6 +1644,7 @@ def test_parse_open_invalid_pvd_unused5(tmpdir):
     iso.open(str(outfile))
     iso.close()
 
+@needs_genisoimage
 def test_parse_invalid_pvd_space_size_le_be_mismatch(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1560,6 +1664,7 @@ def test_parse_invalid_pvd_space_size_le_be_mismatch(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Little-endian and big-endian space size disagree')
 
+@needs_genisoimage
 def test_parse_invalid_pvd_set_size_le_be_mismatch(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1579,6 +1684,7 @@ def test_parse_invalid_pvd_set_size_le_be_mismatch(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Little-endian and big-endian set size disagree')
 
+@needs_genisoimage
 def test_parse_invalid_pvd_seqnum_le_be_mismatch(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1598,6 +1704,7 @@ def test_parse_invalid_pvd_seqnum_le_be_mismatch(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Little-endian and big-endian seqnum disagree')
 
+@needs_genisoimage
 def test_parse_invalid_pvd_lb_le_be_mismatch(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1617,6 +1724,7 @@ def test_parse_invalid_pvd_lb_le_be_mismatch(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Little-endian and big-endian logical block size disagree')
 
+@needs_genisoimage
 def test_parse_invalid_pvd_ptr_size_le_be_mismatch(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1636,6 +1744,7 @@ def test_parse_invalid_pvd_ptr_size_le_be_mismatch(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Little-endian and big-endian path table size disagree')
 
+@needs_genisoimage
 def test_parse_open_invalid_vdst_ident(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1655,6 +1764,7 @@ def test_parse_open_invalid_vdst_ident(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Valid ISO9660 filesystems must have at least one Volume Descriptor Set Terminator')
 
+@needs_genisoimage
 def test_parse_open_invalid_vdst_version(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1674,6 +1784,7 @@ def test_parse_open_invalid_vdst_version(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Invalid VDST version')
 
+@needs_genisoimage
 def test_parse_invalid_br_ident(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -1700,6 +1811,7 @@ def test_parse_invalid_br_ident(tmpdir):
     # see that we didn't parse the VDST.
     assert(str(excinfo.value) == 'Valid ISO9660 filesystems must have at least one Volume Descriptor Set Terminator')
 
+@needs_genisoimage
 def test_parse_invalid_br_version(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -1722,6 +1834,7 @@ def test_parse_invalid_br_version(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Invalid boot record version')
 
+@needs_genisoimage
 def test_parse_open_invalid_svd_ident(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1745,6 +1858,7 @@ def test_parse_open_invalid_svd_ident(tmpdir):
     # see that we didn't parse the VDST.
     assert(str(excinfo.value) == 'Valid ISO9660 filesystems must have at least one Volume Descriptor Set Terminator')
 
+@needs_genisoimage
 def test_parse_open_invalid_svd_version(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1764,6 +1878,7 @@ def test_parse_open_invalid_svd_version(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Invalid volume descriptor version 3')
 
+@needs_genisoimage
 def test_parse_open_invalid_svd_unused1(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1783,6 +1898,7 @@ def test_parse_open_invalid_svd_unused1(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'data in 2nd unused field not zero')
 
+@needs_genisoimage
 def test_parse_open_invalid_svd_file_structure_version(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1802,6 +1918,7 @@ def test_parse_open_invalid_svd_file_structure_version(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'File structure version expected to be 1')
 
+@needs_genisoimage
 def test_parse_open_invalid_svd_unused2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1821,6 +1938,7 @@ def test_parse_open_invalid_svd_unused2(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'data in 2nd unused field not zero')
 
+@needs_genisoimage
 def test_parse_invalid_svd_space_size_le_be_mismatch(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1840,6 +1958,7 @@ def test_parse_invalid_svd_space_size_le_be_mismatch(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Little-endian and big-endian space size disagree')
 
+@needs_genisoimage
 def test_parse_invalid_svd_set_size_le_be_mismatch(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1859,6 +1978,7 @@ def test_parse_invalid_svd_set_size_le_be_mismatch(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Little-endian and big-endian set size disagree')
 
+@needs_genisoimage
 def test_parse_invalid_svd_seqnum_le_be_mismatch(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1878,6 +1998,7 @@ def test_parse_invalid_svd_seqnum_le_be_mismatch(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Little-endian and big-endian seqnum disagree')
 
+@needs_genisoimage
 def test_parse_invalid_svd_lb_le_be_mismatch(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1897,6 +2018,7 @@ def test_parse_invalid_svd_lb_le_be_mismatch(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Little-endian and big-endian logical block size disagree')
 
+@needs_genisoimage
 def test_parse_invalid_svd_ptr_size_le_be_mismatch(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1928,6 +2050,7 @@ def test_parse_iso_too_small(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Failed to read entire volume descriptor')
 
+@needs_genisoimage
 def test_parse_rr_deeper_dir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrdeep')
@@ -1939,6 +2062,7 @@ def test_parse_rr_deeper_dir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_deeper_dir)
 
+@needs_genisoimage
 def test_parse_eltorito_boot_table_odd(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('boottable')
@@ -1951,6 +2075,7 @@ def test_parse_eltorito_boot_table_odd(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_boot_info_table_large_odd)
 
+@needs_genisoimage
 def test_parse_joliet_large_directory(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietlargedirectory')
@@ -1962,6 +2087,7 @@ def test_parse_joliet_large_directory(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_large_directory)
 
+@needs_genisoimage
 def test_parse_zero_byte_file(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('zerobytefile')
@@ -1975,6 +2101,7 @@ def test_parse_zero_byte_file(tmpdir):
 
     do_a_test(tmpdir, outfile, check_zero_byte_file)
 
+@needs_genisoimage
 def test_parse_dirrecord_too_short(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('tooshort')
@@ -1990,6 +2117,7 @@ def test_parse_dirrecord_too_short(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Invalid directory record')
 
+@needs_genisoimage
 def test_parse_dirrecord_past_end_of_directory(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('pastend')
@@ -2011,6 +2139,7 @@ def test_parse_dirrecord_past_end_of_directory(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Invalid directory record')
 
+@needs_genisoimage
 def test_parse_ptr_past_end_of_path_table(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('ptrpastend')
@@ -2029,6 +2158,7 @@ def test_parse_ptr_past_end_of_path_table(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Path table record extends past the end of the path table')
 
+@needs_genisoimage
 def test_parse_dir_extent_not_in_path_table(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('direxent')
@@ -2049,6 +2179,7 @@ def test_parse_dir_extent_not_in_path_table(tmpdir):
     assert(str(excinfo.value) == 'Directory record extent 9999 is not in the path table')
 
 @pytest.mark.parametrize('bad', [b'x', b'\x00'])
+@needs_genisoimage
 def test_parse_version_not_a_number(tmpdir, bad):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('badversion')
@@ -2072,6 +2203,7 @@ def test_parse_version_not_a_number(tmpdir, bad):
     assert(iso.interchange_level == 3)
     iso.close()
 
+@needs_genisoimage
 def test_parse_eltorito_hide_boot(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritohideboot')
@@ -2086,6 +2218,7 @@ def test_parse_eltorito_hide_boot(tmpdir):
     do_a_test(tmpdir, outfile, check_eltorito_hide_boot)
 
 @uses_deprecated("get_entry")
+@needs_genisoimage
 def test_parse_get_entry_joliet(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('getentryjoliet')
@@ -2112,6 +2245,7 @@ def test_parse_get_entry_joliet(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_parse_dirrecord_nonzero_pad(tmpdir):
     indir = tmpdir.mkdir('dirrecordnonzeropad')
     outfile = str(indir) + '.iso'
@@ -2130,6 +2264,7 @@ def test_parse_dirrecord_nonzero_pad(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Invalid padding on ISO')
 
+@needs_genisoimage
 def test_parse_open_invalid_eltorito_header_id(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -2152,6 +2287,7 @@ def test_parse_open_invalid_eltorito_header_id(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'El Torito Validation entry header ID not 1')
 
+@needs_genisoimage
 def test_parse_open_invalid_eltorito_platform_id(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -2174,6 +2310,7 @@ def test_parse_open_invalid_eltorito_platform_id(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'El Torito Validation entry platform ID not valid')
 
+@needs_genisoimage
 def test_parse_open_invalid_eltorito_first_key_byte(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -2196,6 +2333,7 @@ def test_parse_open_invalid_eltorito_first_key_byte(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'El Torito Validation entry first keybyte not 0x55')
 
+@needs_genisoimage
 def test_parse_open_invalid_eltorito_second_key_byte(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -2218,6 +2356,7 @@ def test_parse_open_invalid_eltorito_second_key_byte(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'El Torito Validation entry second keybyte not 0xaa')
 
+@needs_genisoimage
 def test_parse_open_invalid_eltorito_csum(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -2241,6 +2380,7 @@ def test_parse_open_invalid_eltorito_csum(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'El Torito Validation entry checksum not correct')
 
+@needs_genisoimage
 def test_parse_hidden_file(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onefile')
@@ -2252,6 +2392,7 @@ def test_parse_hidden_file(tmpdir):
 
     do_a_test(tmpdir, outfile, check_hidden_file)
 
+@needs_genisoimage
 def test_parse_hidden_dir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onedir')
@@ -2262,6 +2403,7 @@ def test_parse_hidden_dir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_hidden_dir)
 
+@needs_genisoimage
 def test_parse_eltorito_bad_boot_indicator(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -2283,6 +2425,7 @@ def test_parse_eltorito_bad_boot_indicator(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Invalid El Torito initial entry boot indicator')
 
+@needs_genisoimage
 def test_parse_eltorito_bad_boot_media(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -2304,6 +2447,7 @@ def test_parse_eltorito_bad_boot_media(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Invalid El Torito boot media type')
 
+@needs_genisoimage
 def test_parse_eltorito_bad_unused(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -2325,6 +2469,7 @@ def test_parse_eltorito_bad_unused(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'El Torito unused field must be 0')
 
+@needs_genisoimage
 def test_parse_eltorito_hd_emul(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -2337,6 +2482,7 @@ def test_parse_eltorito_hd_emul(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_hd_emul)
 
+@needs_genisoimage
 def test_parse_eltorito_hd_emul_not_bootable(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -2349,6 +2495,7 @@ def test_parse_eltorito_hd_emul_not_bootable(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_hd_emul_not_bootable)
 
+@needs_genisoimage
 def test_parse_eltorito_floppy12(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -2363,6 +2510,7 @@ def test_parse_eltorito_floppy12(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_floppy12)
 
+@needs_genisoimage
 def test_parse_eltorito_floppy144(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -2377,6 +2525,7 @@ def test_parse_eltorito_floppy144(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_floppy144)
 
+@needs_genisoimage
 def test_parse_eltorito_floppy288(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -2391,6 +2540,7 @@ def test_parse_eltorito_floppy288(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_floppy288)
 
+@needs_genisoimage
 def test_parse_ptr_le_and_be_disagree(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -2413,6 +2563,7 @@ def test_parse_ptr_le_and_be_disagree(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Little-endian and big-endian path table records do not agree')
 
+@needs_genisoimage
 def test_parse_joliet_ptr_le_and_be_disagree(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -2435,6 +2586,7 @@ def test_parse_joliet_ptr_le_and_be_disagree(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Joliet little-endian and big-endian path table records do not agree')
 
+@needs_genisoimage
 def test_parse_add_file_with_semicolon(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onefile')
@@ -2446,6 +2598,7 @@ def test_parse_add_file_with_semicolon(tmpdir):
 
     do_a_test(tmpdir, outfile, check_onefile_with_semicolon)
 
+@needs_genisoimage
 def test_parse_bad_eltorito_ident(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -2463,6 +2616,7 @@ def test_parse_bad_eltorito_ident(tmpdir):
 
     do_a_test(tmpdir, outfile, check_bad_eltorito_ident)
 
+@needs_genisoimage
 def test_parse_duplicate_rrmoved_name(tmpdir):
     iso = pycdlib.PyCdlib()
     iso.new(rock_ridge='1.09')
@@ -2483,6 +2637,7 @@ def test_parse_duplicate_rrmoved_name(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_two_dirs_same_level)
 
+@needs_genisoimage
 def test_parse_eltorito_rr_verylongname(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrverylongname')
@@ -2497,6 +2652,7 @@ def test_parse_eltorito_rr_verylongname(tmpdir):
 
 @pytest.mark.skipif(find_executable('isohybrid') is None,
                     reason='syslinux not installed')
+@needs_genisoimage
 def test_parse_isohybrid_file_before(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('isohybrid')
@@ -2514,6 +2670,7 @@ def test_parse_isohybrid_file_before(tmpdir):
 
     do_a_test(tmpdir, outfile, check_isohybrid_file_before)
 
+@needs_genisoimage
 def test_parse_eltorito_rr_joliet_verylongname(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrjolietverylongname')
@@ -2526,6 +2683,7 @@ def test_parse_eltorito_rr_joliet_verylongname(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_rr_joliet_verylongname)
 
+@needs_genisoimage
 def test_parse_joliet_dirs_overflow_ptr_extent(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietmanydirs')
@@ -2538,6 +2696,7 @@ def test_parse_joliet_dirs_overflow_ptr_extent(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_dirs_overflow_ptr_extent)
 
+@needs_genisoimage
 def test_parse_joliet_dirs_just_short_ptr_extent(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietjustshortdirs')
@@ -2550,6 +2709,7 @@ def test_parse_joliet_dirs_just_short_ptr_extent(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_dirs_just_short_ptr_extent)
 
+@needs_genisoimage
 def test_parse_joliet_dirs_add_ptr_extent(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietjustshortdirs')
@@ -2562,6 +2722,7 @@ def test_parse_joliet_dirs_add_ptr_extent(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_dirs_add_ptr_extent)
 
+@needs_genisoimage
 def test_parse_joliet_dirs_rm_ptr_extent(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietjustshortdirs')
@@ -2574,6 +2735,7 @@ def test_parse_joliet_dirs_rm_ptr_extent(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_dirs_rm_ptr_extent)
 
+@needs_genisoimage
 def test_parse_long_directory_name(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('longdirectoryname')
@@ -2584,6 +2746,7 @@ def test_parse_long_directory_name(tmpdir):
 
     do_a_test(tmpdir, outfile, check_long_directory_name)
 
+@needs_genisoimage
 def test_parse_long_file_name(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('longdirectoryname')
@@ -2595,6 +2758,7 @@ def test_parse_long_file_name(tmpdir):
 
     do_a_test(tmpdir, outfile, check_long_file_name)
 
+@needs_genisoimage
 def test_parse_overflow_root_dir_record(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('overflowrootdirrecord')
@@ -2607,6 +2771,7 @@ def test_parse_overflow_root_dir_record(tmpdir):
 
     do_a_test(tmpdir, outfile, check_overflow_root_dir_record)
 
+@needs_genisoimage
 def test_parse_duplicate_deep_dir(tmpdir):
     indir = tmpdir.mkdir('duplicatedeepdir')
     outfile = str(indir)+'.iso'
@@ -2623,6 +2788,7 @@ def test_parse_duplicate_deep_dir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_duplicate_deep_dir)
 
+@needs_genisoimage
 def test_parse_no_joliet_name(tmpdir):
     indir = tmpdir.mkdir('nojolietname')
     outfile = str(indir)+'.iso'
@@ -2635,6 +2801,7 @@ def test_parse_no_joliet_name(tmpdir):
 
     do_a_test(tmpdir, outfile, check_onefile_joliet_no_file)
 
+@needs_genisoimage
 def test_parse_joliet_isolevel4_nofiles(tmpdir):
     indir = tmpdir.mkdir('jolietisolevel4nofiles')
     outfile = str(indir)+'.iso'
@@ -2644,6 +2811,7 @@ def test_parse_joliet_isolevel4_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_isolevel4_nofiles)
 
+@needs_genisoimage
 def test_parse_deep_rr_symlink(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('sevendeepdirs')
@@ -2658,6 +2826,7 @@ def test_parse_deep_rr_symlink(tmpdir):
 
     do_a_test(tmpdir, outfile, check_deep_rr_symlink)
 
+@needs_genisoimage
 def test_parse_rr_deep_weird_layout(tmpdir):
     indir = tmpdir.mkdir('rrdeepweird')
     outfile = str(indir) + '.iso'
@@ -2673,6 +2842,7 @@ def test_parse_rr_deep_weird_layout(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_deep_weird_layout)
 
+@needs_genisoimage
 def test_parse_rr_long_dir_name(tmpdir):
     indir = tmpdir.mkdir('rrlongdirname')
     outfile = str(indir) + '.iso'
@@ -2682,6 +2852,7 @@ def test_parse_rr_long_dir_name(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_long_dir_name)
 
+@needs_genisoimage
 def test_parse_rr_hidden_relocated(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrdeep')
@@ -2694,6 +2865,7 @@ def test_parse_rr_hidden_relocated(tmpdir):
 
     do_a_test(tmpdir, outfile, check_rr_relocated_hidden)
 
+@needs_genisoimage
 def test_parse_open_fp_not_binary(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrdeep')
@@ -2708,6 +2880,7 @@ def test_parse_open_fp_not_binary(tmpdir):
             iso.open_fp(infp)
     assert(str(excinfo.value) == "The file to open must be in binary mode (add 'b' to the open flags)")
 
+@needs_genisoimage
 def test_parse_open_too_small_pvd(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('toosmallpvd')
@@ -2725,6 +2898,7 @@ def test_parse_open_too_small_pvd(tmpdir):
 
     do_a_test(tmpdir, outfile, check_onefile)
 
+@needs_genisoimage
 def test_parse_open_too_small_joliet(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('toosmalljoliet')
@@ -2742,6 +2916,7 @@ def test_parse_open_too_small_joliet(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_onefile)
 
+@needs_genisoimage
 def test_parse_open_too_small_isolevel4(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('toosmallisolevel4')
@@ -2759,6 +2934,7 @@ def test_parse_open_too_small_isolevel4(tmpdir):
 
     do_a_test(tmpdir, outfile, check_isolevel4_onefile)
 
+@needs_genisoimage
 def test_parse_open_larger_than_iso(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('largerthaniso')
@@ -2776,6 +2952,7 @@ def test_parse_open_larger_than_iso(tmpdir):
 
     do_a_test(tmpdir, outfile, check_onefile_toolong)
 
+@needs_genisoimage
 def test_parse_pvd_zero_datetime(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('zerodatetimeiso')
@@ -2789,6 +2966,7 @@ def test_parse_pvd_zero_datetime(tmpdir):
 
     do_a_test(tmpdir, outfile, check_pvd_zero_datetime)
 
+@needs_genisoimage
 def test_parse_pvd_zero_digit_datetime(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('zerodatetimeiso')
@@ -2802,6 +2980,7 @@ def test_parse_pvd_zero_digit_datetime(tmpdir):
 
     do_a_test(tmpdir, outfile, check_pvd_zero_datetime)
 
+@needs_genisoimage
 def test_parse_pvd_zero_digit_datetime_zero_tz(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('zerodatetimeiso')
@@ -2816,6 +2995,7 @@ def test_parse_pvd_zero_digit_datetime_zero_tz(tmpdir):
 
     do_a_test(tmpdir, outfile, check_pvd_zero_datetime)
 
+@needs_genisoimage
 def test_parse_pvd_invalid_year(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('zerodatetimeiso')
@@ -2829,6 +3009,7 @@ def test_parse_pvd_invalid_year(tmpdir):
 
     do_a_test(tmpdir, outfile, check_pvd_zero_datetime)
 
+@needs_genisoimage
 def test_parse_bad_root_dir_ident(tmpdir):
     indir = tmpdir.mkdir('badrootdirident')
     outfile = str(indir)+'.iso'
@@ -2841,6 +3022,7 @@ def test_parse_bad_root_dir_ident(tmpdir):
 
     do_a_test(tmpdir, outfile, check_nofiles)
 
+@needs_genisoimage
 def test_parse_bad_file_structure_version(tmpdir):
     indir = tmpdir.mkdir('badfilestructureversion')
     outfile = str(indir)+'.iso'
@@ -2860,6 +3042,7 @@ def test_parse_get_file_from_iso_not_initialized(tmpdir):
         iso.get_file_from_iso('junk')
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
 
+@needs_genisoimage
 def test_parse_get_file_from_iso(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onefile')
@@ -2880,6 +3063,7 @@ def test_parse_get_file_from_iso(tmpdir):
     with open(foofile, 'r') as infp:
         assert(infp.read() == 'foo\n')
 
+@needs_genisoimage
 def test_parse_joliet_encoded_system_identifier(tmpdir):
     indir = tmpdir.mkdir('jolietsysident')
     outfile = str(indir)+'.iso'
@@ -2902,6 +3086,7 @@ local-hostname: cloudimg
 
     do_a_test(tmpdir, outfile, check_joliet_ident_encoding)
 
+@needs_genisoimage
 def test_parse_joliet_hidden_iso_file(tmpdir):
     indir = tmpdir.mkdir('joliethiddeniso')
     outfile = str(indir)+'.iso'
@@ -2914,6 +3099,7 @@ def test_parse_joliet_hidden_iso_file(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_hidden_iso_file)
 
+@needs_genisoimage
 def test_parse_udf_nofiles(tmpdir):
     indir = tmpdir.mkdir('udfnofiles')
     outfile = str(indir)+'.iso'
@@ -2922,6 +3108,7 @@ def test_parse_udf_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_udf_nofiles)
 
+@needs_genisoimage
 def test_parse_udf_onedir(tmpdir):
     indir = tmpdir.mkdir('udfonedir')
     outfile = str(indir)+'.iso'
@@ -2931,6 +3118,7 @@ def test_parse_udf_onedir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_udf_onedir)
 
+@needs_genisoimage
 def test_parse_udf_twodirs(tmpdir):
     indir = tmpdir.mkdir('udftwodirs')
     outfile = str(indir)+'.iso'
@@ -2941,6 +3129,7 @@ def test_parse_udf_twodirs(tmpdir):
 
     do_a_test(tmpdir, outfile, check_udf_twodirs)
 
+@needs_genisoimage
 def test_parse_udf_subdir(tmpdir):
     indir = tmpdir.mkdir('udfsubdir')
     outfile = str(indir)+'.iso'
@@ -2950,6 +3139,7 @@ def test_parse_udf_subdir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_udf_subdir)
 
+@needs_genisoimage
 def test_parse_udf_subdir_odd(tmpdir):
     indir = tmpdir.mkdir('udfsubdir')
     outfile = str(indir)+'.iso'
@@ -2959,6 +3149,7 @@ def test_parse_udf_subdir_odd(tmpdir):
 
     do_a_test(tmpdir, outfile, check_udf_subdir_odd)
 
+@needs_genisoimage
 def test_parse_udf_onefile(tmpdir):
     indir = tmpdir.mkdir('udfonefile')
     outfile = str(indir)+'.iso'
@@ -2970,6 +3161,7 @@ def test_parse_udf_onefile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_udf_onefile)
 
+@needs_genisoimage
 def test_parse_udf_onefileonedir(tmpdir):
     indir = tmpdir.mkdir('udfonefileonedir')
     outfile = str(indir)+'.iso'
@@ -2982,6 +3174,7 @@ def test_parse_udf_onefileonedir(tmpdir):
 
     do_a_test(tmpdir, outfile, check_udf_onefileonedir)
 
+@needs_genisoimage
 def test_parse_udf_dir_spillover(tmpdir):
     indir = tmpdir.mkdir('udfdirspillover')
     outfile = str(indir)+'.iso'
@@ -2994,6 +3187,7 @@ def test_parse_udf_dir_spillover(tmpdir):
 
     do_a_test(tmpdir, outfile, check_udf_dir_spillover)
 
+@needs_genisoimage
 def test_parse_udf_dir_oneshort(tmpdir):
     indir = tmpdir.mkdir('udfdironeshort')
     outfile = str(indir)+'.iso'
@@ -3006,6 +3200,7 @@ def test_parse_udf_dir_oneshort(tmpdir):
 
     do_a_test(tmpdir, outfile, check_udf_dir_oneshort)
 
+@needs_genisoimage
 def test_parse_udf_iso_hidden(tmpdir):
     indir = tmpdir.mkdir('udfisohidden')
     outfile = str(indir)+'.iso'
@@ -3018,6 +3213,7 @@ def test_parse_udf_iso_hidden(tmpdir):
     do_a_test(tmpdir, outfile, check_udf_iso_hidden)
 
 @pytest.mark.slow
+@needs_genisoimage
 def test_parse_udf_very_large(tmpdir):
     indir = tmpdir.mkdir('udfverylarge')
     outfile = str(indir)+'.iso'
@@ -3030,6 +3226,7 @@ def test_parse_udf_very_large(tmpdir):
 
     do_a_test(tmpdir, outfile, check_udf_very_large)
 
+@needs_genisoimage
 def test_parse_joliet_udf_nofiles(tmpdir):
     indir = tmpdir.mkdir('jolietudfnofiles')
     outfile = str(indir)+'.iso'
@@ -3039,6 +3236,7 @@ def test_parse_joliet_udf_nofiles(tmpdir):
 
     do_a_test(tmpdir, outfile, check_joliet_udf_nofiles)
 
+@needs_genisoimage
 def test_parse_udf_dir_exactly2048(tmpdir):
     indir = tmpdir.mkdir('udfdirspillover')
     outfile = str(indir)+'.iso'
@@ -3055,6 +3253,7 @@ def test_parse_udf_dir_exactly2048(tmpdir):
 
     do_a_test(tmpdir, outfile, check_udf_dir_exactly2048)
 
+@needs_genisoimage
 def test_parse_udf_overflow_dir_extent(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('udfoverflow')
@@ -3067,6 +3266,7 @@ def test_parse_udf_overflow_dir_extent(tmpdir):
 
     do_a_test(tmpdir, outfile, check_udf_overflow_dir_extent)
 
+@needs_genisoimage
 def test_parse_multi_hard_link(tmpdir):
     indir = tmpdir.mkdir('jolietudfnofiles')
     outfile = str(indir)+'.iso'
@@ -3084,6 +3284,7 @@ def test_parse_multi_hard_link(tmpdir):
 
     do_a_test(tmpdir, outfile, check_multi_hard_link)
 
+@needs_genisoimage
 def test_parse_udf_joliet_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietfile')
@@ -3095,6 +3296,7 @@ def test_parse_udf_joliet_onefile(tmpdir):
 
     do_a_test(tmpdir, outfile, check_udf_joliet_onefile)
 
+@needs_genisoimage
 def test_parse_zero_byte_hard_link(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('boottable')
@@ -3107,6 +3309,7 @@ def test_parse_zero_byte_hard_link(tmpdir):
 
     do_a_test(tmpdir, outfile, check_zero_byte_hard_link)
 
+@needs_genisoimage
 def test_parse_unicode_name(tmpdir):
     indir = tmpdir.mkdir('unicode')
     outfile = str(indir)+'.iso'
@@ -3118,6 +3321,7 @@ def test_parse_unicode_name(tmpdir):
 
     do_a_test(tmpdir, outfile, check_unicode_name)
 
+@needs_genisoimage
 def test_parse_unicode_name_isolevel4(tmpdir):
     indir = tmpdir.mkdir('unicodeisolevel4')
     outfile = str(indir)+'.iso'
@@ -3129,6 +3333,7 @@ def test_parse_unicode_name_isolevel4(tmpdir):
 
     do_a_test(tmpdir, outfile, check_unicode_name_isolevel4)
 
+@needs_genisoimage
 def test_parse_unicode_name_joliet(tmpdir):
     indir = tmpdir.mkdir('unicodejoliet')
     outfile = str(indir)+'.iso'
@@ -3140,6 +3345,7 @@ def test_parse_unicode_name_joliet(tmpdir):
 
     do_a_test(tmpdir, outfile, check_unicode_name_joliet)
 
+@needs_genisoimage
 def test_parse_unicode_name_udf(tmpdir):
     indir = tmpdir.mkdir('unicodeudf')
     outfile = str(indir)+'.iso'
@@ -3151,6 +3357,7 @@ def test_parse_unicode_name_udf(tmpdir):
 
     do_a_test(tmpdir, outfile, check_unicode_name_udf)
 
+@needs_genisoimage
 def test_parse_unicode_name_two_byte(tmpdir):
     indir = tmpdir.mkdir('unicode')
     outfile = str(indir)+'.iso'
@@ -3162,6 +3369,7 @@ def test_parse_unicode_name_two_byte(tmpdir):
 
     do_a_test(tmpdir, outfile, check_unicode_name_two_byte)
 
+@needs_genisoimage
 def test_parse_unicode_name_two_byte_isolevel4(tmpdir):
     indir = tmpdir.mkdir('unicodeisolevel4')
     outfile = str(indir)+'.iso'
@@ -3173,6 +3381,7 @@ def test_parse_unicode_name_two_byte_isolevel4(tmpdir):
 
     do_a_test(tmpdir, outfile, check_unicode_name_two_byte_isolevel4)
 
+@needs_genisoimage
 def test_parse_unicode_name_two_byte_joliet(tmpdir):
     indir = tmpdir.mkdir('unicodetwobytejoliet')
     outfile = str(indir)+'.iso'
@@ -3184,6 +3393,7 @@ def test_parse_unicode_name_two_byte_joliet(tmpdir):
 
     do_a_test(tmpdir, outfile, check_unicode_name_two_byte_joliet)
 
+@needs_genisoimage
 def test_parse_unicode_name_two_byte_udf(tmpdir):
     indir = tmpdir.mkdir('unicodeudftwobyte')
     outfile = str(indir)+'.iso'
@@ -3195,6 +3405,7 @@ def test_parse_unicode_name_two_byte_udf(tmpdir):
 
     do_a_test(tmpdir, outfile, check_unicode_name_two_byte_udf)
 
+@needs_genisoimage
 def test_parse_eltorito_get_bootcat(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritogetbootcat')
@@ -3207,6 +3418,7 @@ def test_parse_eltorito_get_bootcat(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_get_bootcat)
 
+@needs_genisoimage
 def test_parse_eltorito_uefi(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -3221,6 +3433,7 @@ def test_parse_eltorito_uefi(tmpdir):
 
     do_a_test(tmpdir, outfile, check_eltorito_uefi)
 
+@needs_genisoimage
 def test_parse_isolevel4_deep_directory(tmpdir):
     indir = tmpdir.mkdir('isolevel4deep')
     outfile = str(indir)+'.iso'
@@ -3232,6 +3445,7 @@ def test_parse_isolevel4_deep_directory(tmpdir):
 
     do_a_test(tmpdir, outfile, check_isolevel4_deep_directory)
 
+@needs_genisoimage
 def test_parse_udf_open_invalid_file_set_terminator(caplog, tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('udfinvalidfilesetterminator')
@@ -3250,6 +3464,7 @@ def test_parse_udf_open_invalid_file_set_terminator(caplog, tmpdir):
     do_a_test(tmpdir, outfile, check_udf_onefile)
 
 @pytest.mark.parametrize('extra', [0, 8])
+@needs_genisoimage
 def test_parse_udf_truncated_before_second_anchor(tmpdir, extra):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('udftruncatedanchor')
@@ -3271,6 +3486,7 @@ def test_parse_udf_truncated_before_second_anchor(tmpdir, extra):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Expected at least 2 UDF Anchors')
 
+@needs_genisoimage
 def test_parse_udf_file_ident_impl_use_too_large(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('udffileidentimpluse')
@@ -3306,6 +3522,7 @@ def test_parse_udf_file_ident_impl_use_too_large(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Not enough bytes for UDF File Identifier Descriptor')
 
+@needs_genisoimage
 def test_parse_udf_bea_without_tea(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('udfbeawithouttea')
@@ -3327,6 +3544,7 @@ def test_parse_udf_bea_without_tea(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'UDF Beginning Extended Area Descriptor without a Terminating Extended Area Descriptor')
 
+@needs_genisoimage
 def test_parse_udf_empty_root_file_entry(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('udfemptyrootfe')
@@ -3348,6 +3566,7 @@ def test_parse_udf_empty_root_file_entry(tmpdir):
         iso.open(str(outfile))
     assert(str(excinfo.value) == 'Empty UDF File Entry for the root directory is not allowed')
 
+@needs_genisoimage
 def test_parse_and_walk_rr_moved_iso_path(tmpdir):
     indir = tmpdir.mkdir('walkrrmovedisopath')
     outfile = str(indir) + '.iso'
@@ -3369,6 +3588,7 @@ def test_parse_and_walk_rr_moved_iso_path(tmpdir):
     assert(expected_dirnames == seen_dirnames)
     iso.close()
 
+@needs_genisoimage
 def test_parse_full_path_from_dirrecord_rr_moved(tmpdir):
     indir = tmpdir.mkdir('fullpathfromdirrecordrrmoved')
     outfile = str(indir) + '.iso'
@@ -3387,6 +3607,7 @@ def test_parse_full_path_from_dirrecord_rr_moved(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_parse_walk_rr_moved(tmpdir):
     indir = tmpdir.mkdir('walkrrmoved')
     outfile = str(indir) + '.iso'
@@ -3408,6 +3629,7 @@ def test_parse_walk_rr_moved(tmpdir):
     assert(expected_dirnames == seen_dirnames)
     iso.close()
 
+@needs_genisoimage
 def test_parse_invalid_vdst(tmpdir):
     indir = tmpdir.mkdir('invalidvdst')
     outfile = str(indir)+'.iso'
@@ -3424,6 +3646,7 @@ def test_parse_invalid_vdst(tmpdir):
 
     do_a_test(tmpdir, outfile, check_onefile)
 
+@needs_genisoimage
 def test_parse_walk_shiftjis(tmpdir):
     # The filename below is Shift-JIS encoded, and in Japanese is: 検索ブラウザ.exe
     # (according to Google translate, 'search browser.exe')
@@ -3454,6 +3677,7 @@ def test_parse_walk_shiftjis(tmpdir):
     assert(expected_filenames == seen_filenames)
     iso.close()
 
+@needs_genisoimage
 def test_parse_walk_vietnamese(tmpdir):
     # The filename below is UTF8 encoded, and in Vietnamese is: Yêu cầu ưu đãi
     # (according to Google translate, 'request offer')
@@ -3484,6 +3708,7 @@ def test_parse_walk_vietnamese(tmpdir):
     assert(expected_filenames == seen_filenames)
     iso.close()
 
+@needs_genisoimage
 def test_parse_one_extent_path_tables(tmpdir):
     indir = tmpdir.mkdir('onefileonextentpathtables')
     outfile = str(indir)+'.iso'
@@ -3944,6 +4169,7 @@ def _make_eltorito_iso(tmpdir, name):
                      '-o', str(outfile), str(indir)])
     return outfile
 
+@needs_genisoimage
 def test_parse_eltorito_boot_catalog_past_end_of_iso(tmpdir):
     # The Boot Record points at the first sector of the Boot Catalog and there
     # is no length anywhere, so an ISO can point it past its own end.
@@ -3959,6 +4185,7 @@ def test_parse_eltorito_boot_catalog_past_end_of_iso(tmpdir):
         iso.open(outfile)
     assert(str(excinfo.value) == 'El Torito Boot Catalog extends past the end of the ISO')
 
+@needs_genisoimage
 def test_parse_eltorito_boot_catalog_unterminated_runs_out_of_iso(tmpdir):
     # A Boot Catalog that fills its sector without ending asks for the next
     # sector.  When there isn't one, the ISO is truncated rather than the
@@ -3990,6 +4217,7 @@ def test_parse_eltorito_boot_catalog_unterminated_runs_out_of_iso(tmpdir):
     assert(str(excinfo.value) == 'El Torito Boot Catalog extends past the end of the ISO')
 
 @pytest.mark.parametrize('extra', [0, 8])
+@needs_genisoimage
 def test_parse_eltorito_boot_file_past_end_of_iso(tmpdir, extra):
     outfile = _make_eltorito_iso(tmpdir, 'bootfilepastend')
 
@@ -4012,6 +4240,7 @@ def test_parse_eltorito_boot_file_past_end_of_iso(tmpdir, extra):
 # open_measuring_peak() out of test_common.py.  The two matching tests for the
 # isohybrid GPT live in test_new.py, since their ISOs are built with pycdlib
 # rather than with genisoimage.
+@needs_genisoimage
 def test_parse_path_table_size_larger_than_iso(tmpdir):
     indir = tmpdir.mkdir('pathtabletoobig')
     outfile = str(indir)+'.iso'
@@ -4034,6 +4263,7 @@ def test_parse_path_table_size_larger_than_iso(tmpdir):
     assert(str(err) == 'Path table size exceeds the size of the ISO')
     assert(peak < MAX_ALLOWED_PEAK)
 
+@needs_genisoimage
 def test_parse_directory_record_length_larger_than_iso(tmpdir):
     indir = tmpdir.mkdir('dirrecordtoobig')
     outfile = str(indir)+'.iso'
@@ -4058,6 +4288,7 @@ def test_parse_directory_record_length_larger_than_iso(tmpdir):
     assert(isinstance(err, pycdlib.pycdlibexception.PyCdlibInvalidISO))
     assert(peak < MAX_ALLOWED_PEAK)
 
+@needs_genisoimage
 def test_parse_rr_ce_length_larger_than_iso(tmpdir):
     indir = tmpdir.mkdir('celentoobig')
     outfile = str(indir)+'.iso'
