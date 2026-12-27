@@ -10845,18 +10845,25 @@ def test_new_add_fp_real_file_takes_mode_from_fstat(tmpdir):
         fp.write(b'hello\n')
     os.chmod(path, 0o640)
 
+    # Ask the operating system what the mode ended up as, rather than assuming
+    # the chmod took.  Windows has no group or other permission bits, so there
+    # the file comes back as 0o100666.
+    expected_mode = os.stat(path).st_mode
+    if sys.platform != 'win32':
+        assert(expected_mode == 0o0100640)
+
     iso = pycdlib.PyCdlib()
     iso.new(rock_ridge='1.09')
     with open(path, 'rb') as fp:
         iso.add_fp(fp, 6, '/MODE.;1', rr_name='mode.txt')
-        assert(iso.file_mode(rr_path='/mode.txt') == 0o0100640)
+        assert(iso.file_mode(rr_path='/mode.txt') == expected_mode)
         out = io.BytesIO()
         iso.write_fp(out)
     iso.close()
 
     iso2 = pycdlib.PyCdlib()
     iso2.open_fp(out)
-    assert(iso2.file_mode(rr_path='/mode.txt') == 0o0100640)
+    assert(iso2.file_mode(rr_path='/mode.txt') == expected_mode)
     iso2.close()
 
 def test_new_get_file_from_iso_blocksize_kwarg(tmpdir):
