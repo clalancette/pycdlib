@@ -1898,8 +1898,9 @@ class PyCdlib:
                 self.enhanced_vd.space_size += padding_delta
         self._dir_alignment_blocks = padding
 
-        # The rock ridge 'ER' sector must be after all of the directory
-        # entries but before the file contents.
+        # The Rock Ridge 'ER' area of the root directory goes after all of the
+        # directory entries but before the file contents, unless it is in a
+        # Continuation Block that was already placed (see below).
         rr = self.pvd.root_directory_record().children[0].rock_ridge
         if rr is not None and rr.dr_entries.ce_record is not None:
             if rr.ce_areas:

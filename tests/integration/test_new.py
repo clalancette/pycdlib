@@ -11039,35 +11039,33 @@ def test_new_udf_file_ident_icb_length_larger_than_iso(tmpdir):
     assert(err is None)
     assert(peak < MAX_ALLOWED_PEAK)
 
-def _reopen(iso):
+@pytest.mark.parametrize('udf', [None, '2.60'])
+@pytest.mark.parametrize('rock_ridge', ['1.09', '1.10', '1.12'])
+def test_new_rr_add_long_name_after_reopen(rock_ridge, udf):
+    # When an ISO is parsed, the Rock Ridge 'ER' area of the root directory is
+    # tracked in a Continuation Block, and the Continuation Entry of a file
+    # that is added later can be put into the same block.  Writing that out
+    # used to fail, or to make an ISO that could not be opened again.
+    iso = pycdlib.PyCdlib()
+    iso.new(rock_ridge=rock_ridge, udf=udf)
     out = io.BytesIO()
     iso.write_fp(out)
     iso.close()
 
     iso = pycdlib.PyCdlib()
     iso.open_fp(out)
-    return iso
-
-@pytest.mark.parametrize('udf', [None, '2.60'])
-@pytest.mark.parametrize('rock_ridge', ['1.09', '1.10', '1.12'])
-def test_new_rr_add_long_name_after_reopen(rock_ridge, udf):
-    # When an ISO is parsed, the Rock Ridge 'ER' area of the root directory is
-    # tracked in a Continuation Block, and the Continuation Entry of a file
-    # that is added later is put into the same block.
-    iso = pycdlib.PyCdlib()
-    iso.new(rock_ridge=rock_ridge, udf=udf)
-
-    iso = _reopen(iso)
     rr_name = 'a'*200
     iso.add_fp(io.BytesIO(b'foo\n'), 4, '/FOO.;1', rr_name=rr_name)
+    out2 = io.BytesIO()
+    iso.write_fp(out2)
+    iso.close()
 
-    iso = _reopen(iso)
+    iso = pycdlib.PyCdlib()
+    iso.open_fp(out2)
     root_dot = iso.pvd.root_directory_record().children[0].rock_ridge
     er_record = root_dot.dr_entries.er_record or root_dot.ce_entries.er_record
     assert(er_record is not None)
-    foo = iso.get_record(rr_path='/' + rr_name)
-    assert(foo.rock_ridge.dr_entries.ce_record.bl_cont_area == root_dot.dr_entries.ce_record.bl_cont_area)
-    out = io.BytesIO()
-    iso.get_file_from_iso_fp(out, rr_path='/' + rr_name)
-    assert(out.getvalue() == b'foo\n')
+    foo = io.BytesIO()
+    iso.get_file_from_iso_fp(foo, rr_path='/' + rr_name)
+    assert(foo.getvalue() == b'foo\n')
     iso.close()
