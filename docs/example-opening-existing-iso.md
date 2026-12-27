@@ -57,6 +57,15 @@ for child in iso.list_children(**kwargs):
 
 The same `iso_path`/`rr_path`/`joliet_path`/`udf_path` choice applies to every API that takes a path, including [get_record](api/pycdlib.html#pycdlib.pycdlib.PyCdlib.get_record), [walk](api/pycdlib.html#pycdlib.pycdlib.PyCdlib.walk), [get_file_from_iso](api/pycdlib.html#pycdlib.pycdlib.PyCdlib.get_file_from_iso), and [open_file_from_iso](api/pycdlib.html#pycdlib.pycdlib.PyCdlib.open_file_from_iso).  Note that the path must be spelled in the namespace you select; a Joliet path uses the Joliet name (`/install-tl-windows.bat`), not the ISO9660 name (`/INSTALL_.BAT;1`).  [full_path_from_dirrecord](api/pycdlib.html#pycdlib.pycdlib.PyCdlib.full_path_from_dirrecord) is used above because it decodes the name in whichever encoding the selected namespace uses (Joliet names, for instance, are UCS-2), while `file_identifier` returns the raw on-disk bytes.
 
+Use `to_datetime()` to read a volume descriptor date as a Python `datetime`.
+The result preserves the recorded UTC offset and is `None` when the date is unspecified.
+
+```python
+created_at = iso.pvd.volume_creation_date.to_datetime()
+if created_at is not None:
+    print(created_at.isoformat())
+```
+
 ```python
 iso.close()
 ```

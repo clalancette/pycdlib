@@ -1,3 +1,4 @@
+import datetime
 import os
 import sys
 import struct
@@ -196,6 +197,33 @@ def test_volumedescdate_record_after_parse():
     voldate.parse(b'2019010721250000\x00')
     rec = voldate.record()
     assert(rec == b'2019010721250000\x00')
+
+@pytest.mark.parametrize('offset, expected_minutes', [(22, 330), (-14, -210), (0, 0)])
+def test_volumedescdate_to_datetime(offset, expected_minutes):
+    voldate = pycdlib.dates.VolumeDescriptorDate()
+    raw_date = b'2019010721251305' + struct.pack('=b', offset)
+    voldate.parse(raw_date)
+    converted = voldate.to_datetime()
+
+    assert(converted.replace(tzinfo=None) == datetime.datetime(2019, 1, 7, 21, 25, 13, 50_000))
+    assert(converted.utcoffset() == datetime.timedelta(minutes=expected_minutes))
+    assert(voldate.record() == raw_date)
+
+def test_volumedescdate_to_datetime_unspecified():
+    voldate = pycdlib.dates.VolumeDescriptorDate()
+    voldate.parse(pycdlib.dates.VolumeDescriptorDate.EMPTY_STRING)
+    assert(voldate.to_datetime() is None)
+
+def test_volumedescdate_to_datetime_uninitialized():
+    voldate = pycdlib.dates.VolumeDescriptorDate()
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInternalError):
+        voldate.to_datetime()
+
+def test_volumedescdate_to_datetime_unrepresentable_offset():
+    voldate = pycdlib.dates.VolumeDescriptorDate()
+    voldate.parse(b'2019010721251305\x7f')
+    with pytest.raises(ValueError):
+        voldate.to_datetime()
 
 def test_volumedescdate_new_nonzero(set_tz):
     set_tz('America/New_York')
