@@ -1,5 +1,7 @@
 import os
+import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -18,6 +20,14 @@ def find_executable(executable):
             if os.path.isfile(f):
                 return f
     return None
+
+
+# These tests compare pycdlib-genisoimage against the real genisoimage.  There
+# is no genisoimage for Windows, so skip those tests there.  Everywhere else it
+# is required, so that a missing or broken genisoimage makes the tests fail
+# rather than silently not run.
+needs_genisoimage = pytest.mark.skipif(sys.platform == 'win32' and shutil.which('genisoimage') is None,
+                                       reason='genisoimage not installed')
 
 
 class ProcessException(Exception):
@@ -50,6 +60,7 @@ def run_process(cmdline):
 @pytest.mark.skipif(find_executable('isosize') is None or
                     find_executable('isovfy') is None,
                     reason='isosize not installed')
+@needs_genisoimage
 def test_pycdlib_genisoimage_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('nofiles')
@@ -71,6 +82,7 @@ def test_pycdlib_genisoimage_nofiles(tmpdir):
                     find_executable('isovfy') is None or
                     find_executable('iso-read') is None,
                     reason='isosize not installed')
+@needs_genisoimage
 def test_pycdlib_genisoimage_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onedir')
@@ -99,6 +111,7 @@ def test_pycdlib_genisoimage_onedir(tmpdir):
                     find_executable('isovfy') is None or
                     find_executable('iso-read') is None,
                     reason='isosize not installed')
+@needs_genisoimage
 def test_pycdlib_genisoimage_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onedir')
@@ -126,6 +139,7 @@ def test_pycdlib_genisoimage_onefile(tmpdir):
                     find_executable('isovfy') is None or
                     find_executable('iso-read') is None,
                     reason='isosize not installed')
+@needs_genisoimage
 def test_pycdlib_genisoimage_file_cmdline(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onedir')
@@ -154,6 +168,7 @@ def test_pycdlib_genisoimage_file_cmdline(tmpdir):
                     find_executable('isovfy') is None or
                     find_executable('iso-read') is None,
                     reason='isosize not installed')
+@needs_genisoimage
 def test_pycdlib_genisoimage_boot_file_cmdline(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onedir')
@@ -179,6 +194,7 @@ def test_pycdlib_genisoimage_boot_file_cmdline(tmpdir):
     _do_test(pycdlib_exe)
 
 
+@needs_genisoimage
 def test_pycdlib_genisoimage_bootfile_bad(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onedir')
@@ -208,6 +224,7 @@ def test_pycdlib_genisoimage_bootfile_bad(tmpdir):
     ('-e', 'images/efi/boot.img', '/IMAGES/EFI/BOOT.IMG;1', 'input'),
     ('-b', 'images/efi/boot.img', '/IMAGES/EFI/BOOT.IMG;1', 'images'),
 ])
+@needs_genisoimage
 def test_pycdlib_genisoimage_boot_directory(tmpdir, option, bootpath, iso_path,
                                            input_name):
     indir = tmpdir.mkdir(input_name)
@@ -254,6 +271,7 @@ def test_pycdlib_genisoimage_boot_directory(tmpdir, option, bootpath, iso_path,
     ('images/boot.cat', '/IMAGES/BOOT.CAT;1', 'images', True, False),
     ('images/boot.cat', '/IMAGES/BOOT.CAT;1', 'input', True, True),
 ])
+@needs_genisoimage
 def test_pycdlib_genisoimage_catalog_directory(tmpdir, catalogpath, iso_path,
                                               input_name, stale_catalog, extra_input):
     indir = tmpdir.mkdir(input_name)
@@ -309,6 +327,7 @@ def test_pycdlib_genisoimage_catalog_directory(tmpdir, catalogpath, iso_path,
 @pytest.mark.skipif(find_executable('isovfy') is None or
                     find_executable('isoinfo') is None,
                     reason='ISO verification tools not installed')
+@needs_genisoimage
 def test_pycdlib_genisoimage_mangled_file_collision(tmpdir):
     # Each pair of names mangles to the same ISO9660 name at interchange level
     # 1, so one of each pair must be renamed to a free name.  The short names
@@ -344,6 +363,7 @@ def _iso_listing(outfile, extension_opt=None):
                     reason='ISO verification tools not installed')
 @pytest.mark.parametrize('opts', [[], ['-R'], ['-J'], ['-R', '-J']],
                          ids=['iso9660', 'rr', 'joliet', 'rr-joliet'])
+@needs_genisoimage
 def test_pycdlib_genisoimage_merge_directories(tmpdir, opts):
     # Directories with the same name in different inputs are merged,
     # recursively, into a single directory on the ISO.
@@ -378,6 +398,7 @@ def test_pycdlib_genisoimage_merge_directories(tmpdir, opts):
 @pytest.mark.skipif(find_executable('isovfy') is None or
                     find_executable('isoinfo') is None,
                     reason='ISO verification tools not installed')
+@needs_genisoimage
 def test_pycdlib_genisoimage_merge_duplicate_file_iso9660(tmpdir):
     # With plain ISO9660, a file with the same name in a later input is kept
     # under a mangled name.
@@ -413,6 +434,7 @@ def test_pycdlib_genisoimage_merge_duplicate_file_iso9660(tmpdir):
     ('-udf', False, b'have the same Joliet name'),
 ], ids=['rr-file-file', 'joliet-file-file', 'rr-dir-file', 'rr-file-dir',
         'udf-file-file', 'udf-dir-file'])
+@needs_genisoimage
 def test_pycdlib_genisoimage_merge_name_clash(tmpdir, opt, file_first, message):
     # With an extension that records the original name, a name clash that is
     # not a directory merge is fatal.  file_first None means two files.
@@ -445,6 +467,7 @@ def test_pycdlib_genisoimage_merge_name_clash(tmpdir, opt, file_first, message):
                     find_executable('isoinfo') is None or
                     find_executable('iso-read') is None,
                     reason='ISO verification tools not installed')
+@needs_genisoimage
 def test_pycdlib_genisoimage_catalog_stale_in_merged_inputs(tmpdir):
     # Both inputs provide the catalog's directory, and the preexisting catalog
     # must be excluded from each of them, not only from the first.
@@ -480,6 +503,7 @@ def test_pycdlib_genisoimage_catalog_stale_in_merged_inputs(tmpdir):
     (['-R', '-J'], False, False),
     (['-J'], False, True),
 ], ids=['files', 'dirs', 'rr-files', 'files-across-inputs'])
+@needs_genisoimage
 def test_pycdlib_genisoimage_joliet_truncation_clash(tmpdir, opts, is_dir,
                                                      split_inputs):
     # Names that differ only after the 64th character have the same Joliet
@@ -512,6 +536,7 @@ def test_pycdlib_genisoimage_joliet_truncation_clash(tmpdir, opts, is_dir,
 
 @pytest.mark.skipif(find_executable('isoinfo') is None,
                     reason='ISO verification tools not installed')
+@needs_genisoimage
 def test_pycdlib_genisoimage_joliet_truncation_distinct(tmpdir):
     # Long names that already differ within the first 64 characters keep
     # distinct (truncated) Joliet names.
@@ -543,6 +568,7 @@ def test_pycdlib_genisoimage_joliet_truncation_distinct(tmpdir):
     (['-udf'], False),
     (['-R', '-udf'], True),
 ], ids=['iso9660', 'rock', 'rational-rock', 'joliet', 'udf', 'rock-udf'])
+@needs_genisoimage
 def test_pycdlib_genisoimage_symlink(tmpdir, opts, kept):
     # Like genisoimage, symlinks are only kept when Rock Ridge is in use.
     indir = tmpdir.mkdir('input')
@@ -563,6 +589,7 @@ def test_pycdlib_genisoimage_symlink(tmpdir, opts, kept):
     _do_test(pycdlib_exe)
 
 
+@needs_genisoimage
 def test_pycdlib_genisoimage_ignored_symlink_name(tmpdir):
     # An ignored symlink takes no name, so a file with the same name in a
     # later input does not clash with it.
@@ -589,6 +616,7 @@ def test_pycdlib_genisoimage_ignored_symlink_name(tmpdir):
     (['-J'], ['é' * 70, 'a' * 63 + '\U0001f600' + 'tail']),
     (['-J', '-joliet-long'], ['é' * 110]),
 ], ids=['long-distinct', 'long-truncated', 'non-ascii', 'long-non-ascii'])
+@needs_genisoimage
 def test_pycdlib_genisoimage_joliet_names(tmpdir, opts, names):
     # Joliet names are truncated to 64 UCS-2 characters, or 103 with
     # -joliet-long, the same way genisoimage does.
@@ -610,6 +638,7 @@ def test_pycdlib_genisoimage_joliet_names(tmpdir, opts, names):
     assert len(listings[1]) == len(names)
 
 
+@needs_genisoimage
 def test_pycdlib_genisoimage_joliet_long_truncation_clash(tmpdir):
     # With -joliet-long, names that differ only after the 103rd character
     # still clash.

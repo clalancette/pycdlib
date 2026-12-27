@@ -23,6 +23,7 @@ def do_a_test(iso, check_func):
     check_func(iso2, len(out.getvalue()))
     iso2.close()
 
+@needs_genisoimage
 def test_hybrid_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('nofiles')
@@ -43,6 +44,7 @@ def test_hybrid_nofiles(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onefile')
@@ -62,6 +64,7 @@ def test_hybrid_onefile(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onefile')
@@ -80,6 +83,7 @@ def test_hybrid_onedir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_twofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twofile')
@@ -101,6 +105,7 @@ def test_hybrid_twofiles(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_twofiles2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twofile')
@@ -122,6 +127,7 @@ def test_hybrid_twofiles2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_twofiles3(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twofile')
@@ -144,6 +150,7 @@ def test_hybrid_twofiles3(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_twofiles4(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twofile')
@@ -166,6 +173,7 @@ def test_hybrid_twofiles4(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_twodirs(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twodir')
@@ -185,6 +193,7 @@ def test_hybrid_twodirs(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_twodirs2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twodir')
@@ -204,6 +213,7 @@ def test_hybrid_twodirs2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_twodirs3(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twodir')
@@ -223,6 +233,7 @@ def test_hybrid_twodirs3(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_twodirs4(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twodir')
@@ -242,6 +253,7 @@ def test_hybrid_twodirs4(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rmfile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twofile')
@@ -264,6 +276,7 @@ def test_hybrid_rmfile(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rmdir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -285,6 +298,7 @@ def test_hybrid_rmdir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_onefileonedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -305,6 +319,7 @@ def test_hybrid_onefileonedir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_onefileonedir2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -325,6 +340,7 @@ def test_hybrid_onefileonedir2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_onefileonedir3(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -346,6 +362,7 @@ def test_hybrid_onefileonedir3(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_onefileonedir4(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -367,6 +384,7 @@ def test_hybrid_onefileonedir4(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_onefile_onedirwithfile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -390,6 +408,7 @@ def test_hybrid_onefile_onedirwithfile(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_onefile_onedirwithfile2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -413,6 +432,7 @@ def test_hybrid_onefile_onedirwithfile2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_onefile_onedirwithfile3(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -437,6 +457,7 @@ def test_hybrid_onefile_onedirwithfile3(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_onefile_onedirwithfile4(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -459,6 +480,7 @@ def test_hybrid_onefile_onedirwithfile4(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_twoextentfile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -483,6 +505,7 @@ def test_hybrid_twoextentfile(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_ptr_extent(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('manydirs')
@@ -505,6 +528,7 @@ def test_hybrid_ptr_extent(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_ptr_extent2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('manydirs')
@@ -527,6 +551,7 @@ def test_hybrid_ptr_extent2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_remove_many(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('manydirs')
@@ -550,6 +575,7 @@ def test_hybrid_remove_many(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_twoleveldeepdir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twoleveldeep')
@@ -569,6 +595,7 @@ def test_hybrid_twoleveldeepdir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_twoleveldeepdir2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twoleveldeep')
@@ -589,6 +616,7 @@ def test_hybrid_twoleveldeepdir2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rmsubdir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twoleveldeep')
@@ -609,6 +637,7 @@ def test_hybrid_rmsubdir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_removeall(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twoleveldeep')
@@ -630,6 +659,7 @@ def test_hybrid_removeall(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_add_new_file_to_subdir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('twoleveldeep')
@@ -652,6 +682,7 @@ def test_hybrid_add_new_file_to_subdir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_eltorito_add(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritohybrid')
@@ -673,6 +704,7 @@ def test_hybrid_eltorito_add(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_eltorito_remove(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -695,6 +727,7 @@ def test_hybrid_eltorito_remove(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_eltorito_add_bootcat(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritotwofile')
@@ -716,6 +749,7 @@ def test_hybrid_eltorito_add_bootcat(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrnofiles')
@@ -736,6 +770,7 @@ def test_hybrid_rr_nofiles(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rronefile')
@@ -755,6 +790,7 @@ def test_hybrid_rr_onefile(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_rmfile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrrmfile')
@@ -777,6 +813,7 @@ def test_hybrid_rr_rmfile(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_onefileonedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rronefileonedir')
@@ -797,6 +834,7 @@ def test_hybrid_rr_onefileonedir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_onefileonedirwithfile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rronefileonedirwithfile')
@@ -820,6 +858,7 @@ def test_hybrid_rr_onefileonedirwithfile(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_and_joliet_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrjolietnofiles')
@@ -840,6 +879,7 @@ def test_hybrid_rr_and_joliet_nofiles(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_and_joliet_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrjolietonefile')
@@ -859,6 +899,7 @@ def test_hybrid_rr_and_joliet_onefile(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_and_eltorito_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rreltoritonofiles')
@@ -879,6 +920,7 @@ def test_hybrid_rr_and_eltorito_nofiles(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_and_eltorito_nofiles2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rreltoritonofiles2')
@@ -899,6 +941,7 @@ def test_hybrid_rr_and_eltorito_nofiles2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_and_eltorito_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rreltoritoonefile')
@@ -922,6 +965,7 @@ def test_hybrid_rr_and_eltorito_onefile(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_and_eltorito_onefile2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rreltoritoonefile2')
@@ -944,6 +988,7 @@ def test_hybrid_rr_and_eltorito_onefile2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_and_eltorito_onefile3(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rreltoritoonefile3')
@@ -966,6 +1011,7 @@ def test_hybrid_rr_and_eltorito_onefile3(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_and_eltorito_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rreltoritoonedir')
@@ -988,6 +1034,7 @@ def test_hybrid_rr_and_eltorito_onedir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_and_eltorito_onedir2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rreltoritoonedir2')
@@ -1010,6 +1057,7 @@ def test_hybrid_rr_and_eltorito_onedir2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_and_eltorito_onedir3(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rreltoritoonedir3')
@@ -1031,6 +1079,7 @@ def test_hybrid_rr_and_eltorito_onedir3(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_and_eltorito_onedir4(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rreltoritoonedir4')
@@ -1052,6 +1101,7 @@ def test_hybrid_rr_and_eltorito_onedir4(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_and_eltorito_rmdir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rreltoritormdir')
@@ -1074,6 +1124,7 @@ def test_hybrid_rr_and_eltorito_rmdir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_and_eltorito_rmdir2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rreltoritormdir2')
@@ -1097,6 +1148,7 @@ def test_hybrid_rr_and_eltorito_rmdir2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_and_eltorito_remove(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolieteltoritoremove')
@@ -1120,6 +1172,7 @@ def test_hybrid_joliet_and_eltorito_remove(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_and_eltorito_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolieteltoritoonefile')
@@ -1142,6 +1195,7 @@ def test_hybrid_joliet_and_eltorito_onefile(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_and_eltorito_onefile2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolieteltoritoonefile2')
@@ -1166,6 +1220,7 @@ def test_hybrid_joliet_and_eltorito_onefile2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_and_eltorito_onefile3(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolieteltoritoonefile3')
@@ -1189,6 +1244,7 @@ def test_hybrid_joliet_and_eltorito_onefile3(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_and_eltorito_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolieteltoritoonedir')
@@ -1211,6 +1267,7 @@ def test_hybrid_joliet_and_eltorito_onedir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_and_eltorito_onedir2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolieteltoritoonedir2')
@@ -1232,6 +1289,7 @@ def test_hybrid_joliet_and_eltorito_onedir2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_isohybrid(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('isohybrid')
@@ -1254,6 +1312,7 @@ def test_hybrid_isohybrid(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_isohybrid2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('isohybrid')
@@ -1279,6 +1338,7 @@ def test_hybrid_isohybrid2(tmpdir):
 
 @pytest.mark.skipif(find_executable('isohybrid') is None,
                     reason='syslinux not installed')
+@needs_genisoimage
 def test_hybrid_isohybrid3(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('isohybrid')
@@ -1305,6 +1365,7 @@ def test_hybrid_isohybrid3(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_rr_and_eltorito_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietrreltoritonofiles')
@@ -1328,6 +1389,7 @@ def test_hybrid_joliet_rr_and_eltorito_nofiles(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_rr_and_eltorito_nofiles2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietrreltoritonofiles2')
@@ -1349,6 +1411,7 @@ def test_hybrid_joliet_rr_and_eltorito_nofiles2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_rr_and_eltorito_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietrreltoritoonefile')
@@ -1371,6 +1434,7 @@ def test_hybrid_joliet_rr_and_eltorito_onefile(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_rr_and_eltorito_onefile2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietrreltoritoonefile2')
@@ -1394,6 +1458,7 @@ def test_hybrid_joliet_rr_and_eltorito_onefile2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_rr_and_eltorito_onefile3(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietrreltoritoonefile3')
@@ -1418,6 +1483,7 @@ def test_hybrid_joliet_rr_and_eltorito_onefile3(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_rr_and_eltorito_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietrreltoritoonedir')
@@ -1440,6 +1506,7 @@ def test_hybrid_joliet_rr_and_eltorito_onedir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_rr_and_eltorito_onedir2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietrreltoritoonedir2')
@@ -1463,6 +1530,7 @@ def test_hybrid_joliet_rr_and_eltorito_onedir2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_rr_and_eltorito_onedir3(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietrreltoritoonedir2')
@@ -1484,6 +1552,7 @@ def test_hybrid_joliet_rr_and_eltorito_onedir3(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_rmfile2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrrmfile2')
@@ -1504,6 +1573,7 @@ def test_hybrid_rr_rmfile2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_rmdir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrrmfile2')
@@ -1523,6 +1593,7 @@ def test_hybrid_rr_rmdir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_xa_nofiles(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xarmfile2')
@@ -1542,6 +1613,7 @@ def test_hybrid_xa_nofiles(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_xa_nofiles2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xarmfile2')
@@ -1562,6 +1634,7 @@ def test_hybrid_xa_nofiles2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_xa_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xarmfile2')
@@ -1581,6 +1654,7 @@ def test_hybrid_xa_onefile(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_xa_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xarmfile2')
@@ -1599,6 +1673,7 @@ def test_hybrid_xa_onedir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_sevendeepdirs(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('sevendeepdirs')
@@ -1621,6 +1696,7 @@ def test_hybrid_sevendeepdirs(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_xa_joliet_onedir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xarmfile2')
@@ -1639,6 +1715,7 @@ def test_hybrid_xa_joliet_onedir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_xa_joliet_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xarmfile2')
@@ -1658,6 +1735,7 @@ def test_hybrid_xa_joliet_onefile(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_isolevel4_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xarmfile2')
@@ -1680,6 +1758,7 @@ def test_hybrid_isolevel4_onefile(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_isolevel4_onefile2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('xarmfile2')
@@ -1701,6 +1780,7 @@ def test_hybrid_isolevel4_onefile2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_isolevel4_eltorito(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('isolevel4eltorito')
@@ -1722,6 +1802,7 @@ def test_hybrid_isolevel4_eltorito(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_isolevel4_eltorito2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('isolevel4eltorito')
@@ -1744,6 +1825,7 @@ def test_hybrid_isolevel4_eltorito2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_eltorito_multi_boot(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -1767,6 +1849,7 @@ def test_hybrid_eltorito_multi_boot(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_eltorito_multi_boot_boot_info(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -1790,6 +1873,7 @@ def test_hybrid_eltorito_multi_boot_boot_info(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_eltorito_multi_boot_hard_link(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -1820,6 +1904,7 @@ def open_and_check(outfile, checkfunc):
     checkfunc(iso, os.stat(str(outfile)).st_size)
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_modify_in_place_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceonefile')
@@ -1837,6 +1922,7 @@ def test_hybrid_modify_in_place_onefile(tmpdir):
     # Now re-open it and check things out.
     open_and_check(outfile, check_onefile)
 
+@needs_genisoimage
 def test_hybrid_joliet_modify_in_place_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietmodifyinplaceonefile')
@@ -1854,6 +1940,7 @@ def test_hybrid_joliet_modify_in_place_onefile(tmpdir):
     # Now re-open it and check things out.
     open_and_check(outfile, check_joliet_onefile)
 
+@needs_genisoimage
 def test_hybrid_modify_in_place_iso_level4_onefile(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -1870,6 +1957,7 @@ def test_hybrid_modify_in_place_iso_level4_onefile(tmpdir):
 
     open_and_check(outfile, check_isolevel4_onefile)
 
+@needs_genisoimage
 def test_hybrid_modify_in_place_udf(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceoneudf')
@@ -1886,6 +1974,7 @@ def test_hybrid_modify_in_place_udf(tmpdir):
 
     open_and_check(outfile, check_udf_onefile)
 
+@needs_genisoimage
 def test_hybrid_modify_in_place_udf_shrink(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceoneudfshrink')
@@ -1902,6 +1991,7 @@ def test_hybrid_modify_in_place_udf_shrink(tmpdir):
 
     open_and_check(outfile, check_udf_onefile)
 
+@needs_genisoimage
 def test_hybrid_modify_in_place_rr_path(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplacerrpath')
@@ -1918,6 +2008,7 @@ def test_hybrid_modify_in_place_rr_path(tmpdir):
 
     open_and_check(outfile, check_rr_onefile)
 
+@needs_genisoimage
 def test_hybrid_modify_in_place_udf_path(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceudfpath')
@@ -1935,6 +2026,7 @@ def test_hybrid_modify_in_place_udf_path(tmpdir):
 
     open_and_check(outfile, check_udf_onefile)
 
+@needs_genisoimage
 def test_hybrid_modify_in_place_no_path(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplacenopath')
@@ -1950,6 +2042,7 @@ def test_hybrid_modify_in_place_no_path(tmpdir):
             ed.modify_file(io.BytesIO(foostr), len(foostr))
         assert(str(excinfo.value) == "Exactly one of 'iso_path', 'rr_path', 'joliet_path', or 'udf_path' must be passed")
 
+@needs_genisoimage
 def test_hybrid_modify_in_place_too_many_paths(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplacetoomanypaths')
@@ -1965,6 +2058,7 @@ def test_hybrid_modify_in_place_too_many_paths(tmpdir):
             ed.modify_file(io.BytesIO(foostr), len(foostr), '/FOO.;1', joliet_path='/foo')
         assert(str(excinfo.value) == "Exactly one of 'iso_path', 'rr_path', 'joliet_path', or 'udf_path' must be passed")
 
+@needs_genisoimage
 def test_hybrid_modify_in_place_rr_path_not_rr(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplacerrpathnotrr')
@@ -1981,6 +2075,7 @@ def test_hybrid_modify_in_place_rr_path_not_rr(tmpdir):
         assert(str(excinfo.value) == 'Cannot fetch a rr_path from a non-Rock Ridge ISO')
 
 @uses_deprecated("modify_file_in_place")
+@needs_genisoimage
 def test_hybrid_modify_in_place_deprecated_rr_path(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplacedeprecatedrrpath')
@@ -2001,6 +2096,7 @@ def test_hybrid_modify_in_place_deprecated_rr_path(tmpdir):
     open_and_check(outfile, check_rr_onefile)
 
 @uses_deprecated("modify_file_in_place")
+@needs_genisoimage
 def test_hybrid_modify_in_place_deprecated_multiple_paths(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplacedeprecatedmultiplepaths')
@@ -2020,6 +2116,7 @@ def test_hybrid_modify_in_place_deprecated_multiple_paths(tmpdir):
 
     open_and_check(outfile, check_joliet_onefile)
 
+@needs_genisoimage
 def test_hybrid_try_to_use_new_on_open_file(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -2039,6 +2136,7 @@ def test_hybrid_try_to_use_new_on_open_file(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_try_to_use_open_on_new_file(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -2057,6 +2155,7 @@ def test_hybrid_try_to_use_open_on_new_file(tmpdir):
     iso.close()
 
 @uses_deprecated("modify_file_in_place")
+@needs_genisoimage
 def test_hybrid_modify_in_place_not_initialized(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceonefile')
@@ -2075,6 +2174,7 @@ def test_hybrid_modify_in_place_not_initialized(tmpdir):
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
 
 @uses_deprecated("modify_file_in_place")
+@needs_genisoimage
 def test_hybrid_modify_in_place_read_only(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceonefile')
@@ -2097,6 +2197,7 @@ def test_hybrid_modify_in_place_read_only(tmpdir):
 
         iso.close()
 
+@needs_genisoimage
 def test_hybrid_add_isohybrid_file_wrong_size(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceonefile')
@@ -2121,6 +2222,7 @@ def test_hybrid_add_isohybrid_file_wrong_size(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_add_isohybrid_no_eltorito(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceonefile')
@@ -2139,6 +2241,7 @@ def test_hybrid_add_isohybrid_no_eltorito(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_eltorito_remove_not_initialized(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -2156,6 +2259,7 @@ def test_hybrid_eltorito_remove_not_initialized(tmpdir):
         iso.rm_eltorito()
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
 
+@needs_genisoimage
 def test_hybrid_eltorito_remove_not_present(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -2176,6 +2280,7 @@ def test_hybrid_eltorito_remove_not_present(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rmdir_not_initialized(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -2193,6 +2298,7 @@ def test_hybrid_rmdir_not_initialized(tmpdir):
         iso.rm_directory('/DIR1')
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
 
+@needs_genisoimage
 def test_hybrid_rmdir_slash(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -2214,6 +2320,7 @@ def test_hybrid_rmdir_slash(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rmdir_not_dir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -2235,6 +2342,7 @@ def test_hybrid_rmdir_not_dir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rmdir_not_empty(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -2258,6 +2366,7 @@ def test_hybrid_rmdir_not_empty(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rmfile_not_initialized(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolieteltoritoremove')
@@ -2274,6 +2383,7 @@ def test_hybrid_rmfile_not_initialized(tmpdir):
         iso.rm_file('/BOOT.;1')
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
 
+@needs_genisoimage
 def test_hybrid_rmfile_bad_filename(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolieteltoritoremove')
@@ -2294,6 +2404,7 @@ def test_hybrid_rmfile_bad_filename(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rmfile_not_file(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -2313,6 +2424,7 @@ def test_hybrid_rmfile_not_file(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_add_directory_not_initialized(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onefile')
@@ -2327,6 +2439,7 @@ def test_hybrid_add_directory_not_initialized(tmpdir):
         iso.add_directory('/DIR1')
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
 
+@needs_genisoimage
 def test_hybrid_addfile_not_initialized(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rmdir')
@@ -2343,6 +2456,7 @@ def test_hybrid_addfile_not_initialized(tmpdir):
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
 
 @uses_deprecated("modify_file_in_place")
+@needs_genisoimage
 def test_hybrid_modify_in_place_bad_path(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -2365,6 +2479,7 @@ def test_hybrid_modify_in_place_bad_path(tmpdir):
     iso.close()
 
 @uses_deprecated("modify_file_in_place")
+@needs_genisoimage
 def test_hybrid_modify_in_place_grow_file(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -2387,6 +2502,7 @@ def test_hybrid_modify_in_place_grow_file(tmpdir):
     iso.close()
 
 @uses_deprecated("modify_file_in_place")
+@needs_genisoimage
 def test_hybrid_modify_in_place_modify_dir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceisolevel4onefile')
@@ -2409,6 +2525,7 @@ def test_hybrid_modify_in_place_modify_dir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_isolevel4(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietisolevel4')
@@ -2429,6 +2546,7 @@ def test_hybrid_joliet_isolevel4(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_isolevel4_2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietisolevel4')
@@ -2449,6 +2567,7 @@ def test_hybrid_joliet_isolevel4_2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_isolevel4_3(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietisolevel4')
@@ -2470,6 +2589,7 @@ def test_hybrid_joliet_isolevel4_3(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_eltorito_remove_with_dir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('eltoritonofiles')
@@ -2494,6 +2614,7 @@ def test_hybrid_eltorito_remove_with_dir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_modify_in_place_dirrecord_spillover(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceonefile')
@@ -2513,6 +2634,7 @@ def test_hybrid_modify_in_place_dirrecord_spillover(tmpdir):
 
     open_and_check(outfile, check_modify_in_place_spillover)
 
+@needs_genisoimage
 def test_hybrid_modify_in_place_dirrecord_spillover2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('modifyinplaceonefile')
@@ -2532,6 +2654,7 @@ def test_hybrid_modify_in_place_dirrecord_spillover2(tmpdir):
 
     open_and_check(outfile, check_modify_in_place_spillover)
 
+@needs_genisoimage
 def test_hybrid_shuffle_deep(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrdeepreshuffle')
@@ -2596,6 +2719,7 @@ def test_hybrid_shuffle_deep(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_hidden_file(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onefile')
@@ -2615,6 +2739,7 @@ def test_hybrid_hidden_file(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_hidden_dir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onefile')
@@ -2634,6 +2759,7 @@ def test_hybrid_hidden_dir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_clear_hidden_file(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onefile')
@@ -2653,6 +2779,7 @@ def test_hybrid_clear_hidden_file(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_clear_hidden_dir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('onefile')
@@ -2674,6 +2801,7 @@ def test_hybrid_clear_hidden_dir(tmpdir):
 
 @pytest.mark.skipif(find_executable('isohybrid') is None,
                     reason='syslinux not installed')
+@needs_genisoimage
 def test_hybrid_isohybrid_file_before(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('isohybrid')
@@ -2699,6 +2827,7 @@ def test_hybrid_isohybrid_file_before(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_dirs_ptr_extent(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietmanydirs')
@@ -2721,6 +2850,7 @@ def test_hybrid_joliet_dirs_ptr_extent(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_dirs_ptr_extent2(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('jolietmanydirs')
@@ -2742,6 +2872,7 @@ def test_hybrid_joliet_dirs_ptr_extent2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_dirs_add_ptr_extent(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('dirsaddptrextent')
@@ -2764,6 +2895,7 @@ def test_hybrid_joliet_dirs_add_ptr_extent(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_dirs_rm_ptr_extent(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('dirsrmptrextent')
@@ -2786,6 +2918,7 @@ def test_hybrid_joliet_dirs_rm_ptr_extent(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_joliet_rm_large_directory(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('dirsrmptrextent')
@@ -2815,6 +2948,7 @@ def test_hybrid_set_relocated_name_not_initialized(tmpdir):
         iso.set_relocated_name('RR_MOVED', 'rr_moved')
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
 
+@needs_genisoimage
 def test_hybrid_set_relocated_not_rockridge(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('setrelocatednotrr')
@@ -2833,6 +2967,7 @@ def test_hybrid_set_relocated_not_rockridge(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_set_relocated_change_name(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('setrelocatednotrr')
@@ -2853,6 +2988,7 @@ def test_hybrid_set_relocated_change_name(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_set_relocated_same_name(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('setrelocatednotrr')
@@ -2871,6 +3007,7 @@ def test_hybrid_set_relocated_same_name(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_rr_hidden_relocated(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('setrelocatednotrr')
@@ -2903,6 +3040,7 @@ def test_hybrid_rr_hidden_relocated(tmpdir):
     iso.close()
 
 @uses_deprecated("list_dir")
+@needs_genisoimage
 def test_hybrid_rr_relocated_list_dir(tmpdir):
     # First set things up, and generate the ISO with genisoimage.
     indir = tmpdir.mkdir('rrdeeplistdir')
@@ -2932,6 +3070,7 @@ def test_hybrid_rr_relocated_list_dir(tmpdir):
         else:
             assert(False)
 
+@needs_genisoimage
 def test_hybrid_rm_hard_link(tmpdir):
     indir = tmpdir.mkdir('rmhardlink')
     outfile = str(indir)+'.iso'
@@ -2950,6 +3089,7 @@ def test_hybrid_rm_hard_link(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_udf_onedir(tmpdir):
     indir = tmpdir.mkdir('udfnofiles')
     outfile = str(indir)+'.iso'
@@ -2967,6 +3107,7 @@ def test_hybrid_udf_onedir(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_udf_twodirs(tmpdir):
     indir = tmpdir.mkdir('udfnofiles')
     outfile = str(indir)+'.iso'
@@ -2985,6 +3126,7 @@ def test_hybrid_udf_twodirs(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_udf_twodirs2(tmpdir):
     indir = tmpdir.mkdir('udfnofiles')
     outfile = str(indir)+'.iso'
@@ -3003,6 +3145,7 @@ def test_hybrid_udf_twodirs2(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_udf_dir_oneshort(tmpdir):
     indir = tmpdir.mkdir('udfdironeshort')
     outfile = str(indir)+'.iso'
@@ -3024,6 +3167,7 @@ def test_hybrid_udf_dir_oneshort(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_udf_zero_udf_file_entry(tmpdir):
     indir = tmpdir.mkdir('udfzerofileentry')
     outfile = str(indir)+'.iso'
@@ -3047,6 +3191,7 @@ def test_hybrid_udf_zero_udf_file_entry(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_udf_rm_zero_udf_file_entry(tmpdir):
     indir = tmpdir.mkdir('udfzerofileentry')
     outfile = str(indir)+'.iso'
@@ -3073,6 +3218,7 @@ def test_hybrid_udf_rm_zero_udf_file_entry(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_udf_rm_hard_link_zero_udf_file_entry(tmpdir):
     indir = tmpdir.mkdir('udfzerofileentry')
     outfile = str(indir)+'.iso'
@@ -3099,6 +3245,7 @@ def test_hybrid_udf_rm_hard_link_zero_udf_file_entry(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_udf_get_from_iso_zero_udf_file_entry(tmpdir):
     indir = tmpdir.mkdir('udfzerofileentry')
     outfile = str(indir)+'.iso'
@@ -3125,6 +3272,7 @@ def test_hybrid_udf_get_from_iso_zero_udf_file_entry(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_boot_record_retain_system_use(tmpdir):
     indir = tmpdir.mkdir('bootrecordretainsystemuse')
     outfile = str(indir)+'.iso'
@@ -3179,6 +3327,7 @@ def _make_zeroed_udf_file_entry_iso(tmpdir, name):
     iso.open(str(outfile))
     return iso
 
+@needs_genisoimage
 def test_hybrid_udf_get_file_byte_extents_zero_udf_file_entry(tmpdir):
     iso = _make_zeroed_udf_file_entry_iso(tmpdir, 'udfextentszero')
 
@@ -3188,6 +3337,7 @@ def test_hybrid_udf_get_file_byte_extents_zero_udf_file_entry(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_udf_walk_zero_udf_file_entry(tmpdir):
     iso = _make_zeroed_udf_file_entry_iso(tmpdir, 'udfwalkzero')
 
@@ -3197,6 +3347,7 @@ def test_hybrid_udf_walk_zero_udf_file_entry(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_udf_open_file_from_iso_zero_udf_file_entry(tmpdir):
     iso = _make_zeroed_udf_file_entry_iso(tmpdir, 'udfopenzero')
 
@@ -3206,6 +3357,7 @@ def test_hybrid_udf_open_file_from_iso_zero_udf_file_entry(tmpdir):
 
     iso.close()
 
+@needs_genisoimage
 def test_hybrid_udf_add_hard_link_zero_udf_file_entry(tmpdir):
     iso = _make_zeroed_udf_file_entry_iso(tmpdir, 'udfhardlinkzero')
 
