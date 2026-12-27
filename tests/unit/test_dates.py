@@ -198,7 +198,8 @@ def test_volumedescdate_record_after_parse():
     assert(rec == b'2019010721250000\x00')
 
 def test_volumedescdate_new_nonzero(set_tz):
-    set_tz('America/New_York')
+    # America/New_York in the winter
+    set_tz('EST')
 
     test_seconds_since_epoch = 1546914300.0
     voldate = pycdlib.dates.VolumeDescriptorDate()
