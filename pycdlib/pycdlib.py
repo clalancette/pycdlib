@@ -1898,12 +1898,23 @@ class PyCdlib:
                 self.enhanced_vd.space_size += padding_delta
         self._dir_alignment_blocks = padding
 
-        # The rock ridge 'ER' sector must be after all of the directory
-        # entries but before the file contents.
+        # The Rock Ridge 'ER' area of the root directory goes after all of the
+        # directory entries but before the file contents, unless it is in a
+        # Continuation Block that was already placed (see below).
         rr = self.pvd.root_directory_record().children[0].rock_ridge
         if rr is not None and rr.dr_entries.ce_record is not None:
-            rr.dr_entries.ce_record.update_extent(current_extent)
-            current_extent += 1
+            if rr.ce_areas:
+                # On an ISO that was parsed, the 'ER' area is tracked in a
+                # Continuation Block that other records may share, in which
+                # case the block already got its extent above.
+                for ce_area in rr.ce_areas:
+                    if ce_area.block.extent_location() < 0:
+                        ce_area.block.set_extent_location(current_extent)
+                        current_extent += 1
+                rr.dr_entries.ce_record.update_extent(rr.ce_areas[0].extent_location())
+            else:
+                rr.dr_entries.ce_record.update_extent(current_extent)
+                current_extent += 1
 
         linked_inodes = set()
         if self.eltorito_boot_catalog is not None:
