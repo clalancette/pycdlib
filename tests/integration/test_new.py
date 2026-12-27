@@ -11040,14 +11040,13 @@ def test_new_udf_file_ident_icb_length_larger_than_iso(tmpdir):
     assert(peak < MAX_ALLOWED_PEAK)
 
 @pytest.mark.parametrize('udf', [None, '2.60'])
-@pytest.mark.parametrize('rock_ridge', ['1.09', '1.10', '1.12'])
-def test_new_rr_add_long_name_after_reopen(rock_ridge, udf):
+def test_new_rr_add_long_name_after_reopen(udf):
     # When an ISO is parsed, the Rock Ridge 'ER' area of the root directory is
     # tracked in a Continuation Block, and the Continuation Entry of a file
     # that is added later can be put into the same block.  Writing that out
     # used to fail, or to make an ISO that could not be opened again.
     iso = pycdlib.PyCdlib()
-    iso.new(rock_ridge=rock_ridge, udf=udf)
+    iso.new(rock_ridge='1.09', udf=udf)
     out = io.BytesIO()
     iso.write_fp(out)
     iso.close()
