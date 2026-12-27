@@ -3569,7 +3569,14 @@ def test_parse_rr_chained_ce_round_trip(tmpdir):
         firstdata = infp.read()
     with open(second, 'rb') as infp:
         seconddata = infp.read()
-    assert(firstdata == seconddata)
+
+    # Every write stamps the current time into the volume modification date of
+    # the PVD, so that one field differs whenever the two writes land in
+    # different seconds.  Compare everything around it.
+    mod_date_start = 16*2048 + 830
+    mod_date_end = mod_date_start + 17
+    assert(firstdata[:mod_date_start] == seconddata[:mod_date_start])
+    assert(firstdata[mod_date_end:] == seconddata[mod_date_end:])
 
 def test_parse_rr_ce_loop(tmpdir):
     # A CE record pointing back at the area holding it would spin the parser
