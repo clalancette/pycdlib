@@ -11075,3 +11075,141 @@ def test_new_rr_add_long_name_after_reopen(udf):
     iso.get_file_from_iso_fp(foo, rr_path='/' + rr_name)
     assert(foo.getvalue() == b'foo\n')
     iso.close()
+
+def _date_fields(date):
+    # The fields of a Directory Record date, as a (year, ..., second) tuple.
+    return (1900 + date.years_since_1900, date.month, date.day_of_month,
+            date.hour, date.minute, date.second)
+
+def _udf_date_fields(date):
+    return (date.year, date.month, date.day, date.hour, date.minute, date.second)
+
+@pytest.mark.parametrize('api', ['add_fp', 'add_file'])
+def test_new_file_date_round_trip(tmp_path, set_tz, api):
+    # file_date replaces the current time in every place that a file's date is
+    # stored: the ISO9660 and Joliet directory records, the Rock Ridge TF
+    # record, and the UDF File Entry.
+    set_tz('UTC')
+    expected = (2009, 2, 13, 23, 31, 30)
+
+    iso = pycdlib.PyCdlib()
+    iso.new(rock_ridge='1.09', joliet=3, udf='2.60')
+    paths = {'iso_path': '/FOO.;1', 'rr_name': 'foo', 'joliet_path': '/foo',
+             'udf_path': '/foo', 'file_date': 1234567890.0}
+    if api == 'add_fp':
+        iso.add_fp(io.BytesIO(b'foo\n'), 4, **paths)
+    else:
+        testfile = tmp_path / 'foo'
+        testfile.write_bytes(b'foo\n')
+        iso.add_file(str(testfile), **paths)
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(out)
+    rec = iso2.get_record(rr_path='/foo')
+    assert(_date_fields(rec.date) == expected)
+    tf = rec.rock_ridge.dr_entries.tf_record or rec.rock_ridge.ce_entries.tf_record
+    assert(_date_fields(tf.access_time) == expected)
+    assert(_date_fields(tf.modification_time) == expected)
+    assert(_date_fields(tf.attribute_change_time) == expected)
+    assert(tf.creation_time is None)
+    assert(_date_fields(iso2.get_record(joliet_path='/foo').date) == expected)
+
+    # A file date does not need a UDF Extended File Entry, unlike a creation
+    # time.
+    entry = iso2.get_record(udf_path='/foo')
+    assert(type(entry) is pycdlib.udf.UDFFileEntry)
+    assert(_udf_date_fields(entry.access_time) == expected)
+    assert(_udf_date_fields(entry.mod_time) == expected)
+    assert(_udf_date_fields(entry.attr_time) == expected)
+    iso2.close()
+
+def test_new_file_date_with_creation_time(set_tz):
+    # The two dates are independent when both are given.
+    set_tz('UTC')
+    iso = pycdlib.PyCdlib()
+    iso.new(rock_ridge='1.09', udf='2.60')
+    iso.add_fp(io.BytesIO(b'foo\n'), 4, '/FOO.;1', rr_name='foo',
+               udf_path='/foo', creation_time=0.0, file_date=1234567890.0)
+
+    tf = iso.get_record(rr_path='/foo').rock_ridge.dr_entries.tf_record
+    assert(_date_fields(tf.creation_time) == (1970, 1, 1, 0, 0, 0))
+    assert(_date_fields(tf.modification_time) == (2009, 2, 13, 23, 31, 30))
+    entry = iso.get_record(udf_path='/foo')
+    assert(_udf_date_fields(entry.creation_time) == (1970, 1, 1, 0, 0, 0))
+    assert(_udf_date_fields(entry.mod_time) == (2009, 2, 13, 23, 31, 30))
+    iso.close()
+
+def test_new_file_date_is_default_efe_creation_time(set_tz):
+    # An entry in an Extended File Entry directory is an EFE too.  Without a
+    # creation_time, its creation time must not end up after its file date.
+    set_tz('UTC')
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_directory(udf_path='/dir1', creation_time=0.0)
+    iso.add_fp(io.BytesIO(b'foo\n'), 4, udf_path='/dir1/foo',
+               file_date=1234567890.0)
+
+    entry = iso.get_record(udf_path='/dir1/foo')
+    assert(type(entry) is pycdlib.udf.UDFExtendedFileEntry)
+    assert(_udf_date_fields(entry.creation_time) == (2009, 2, 13, 23, 31, 30))
+    iso.close()
+
+@pytest.mark.parametrize('file_date', [-2300000000.0, 5900000000.0,
+                                       float('nan'), float('inf')])
+def test_new_file_date_out_of_range(file_date):
+    # An ISO9660 directory record stores the years since 1900 in one byte.  A
+    # date that does not fit is rejected before the file is added.
+    iso = pycdlib.PyCdlib()
+    iso.new()
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso.add_fp(io.BytesIO(b'foo\n'), 4, '/FOO.;1', file_date=file_date)
+    assert('file_date' in str(excinfo.value))
+    iso.add_fp(io.BytesIO(b'foo\n'), 4, '/FOO.;1')
+    iso.write_fp(io.BytesIO())
+    iso.close()
+
+@pytest.mark.parametrize('creation_time', [None, 0.0])
+@pytest.mark.parametrize('new_path', ['/a', '/efe/a', '/zdir/a'])
+def test_new_udf_hard_link_keeps_dates(set_tz, new_path, creation_time):
+    # All UDF links to a file share one on-disk File Entry, so adding a link
+    # must not change the format or the dates of the file, wherever the link is.
+    set_tz('UTC')
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_directory(udf_path='/foodir')
+    iso.add_directory(udf_path='/efe', creation_time=0.0)
+    iso.add_directory(udf_path='/zdir')
+    iso.add_fp(io.BytesIO(b'foo\n'), 4, udf_path='/foodir/foo',
+               creation_time=creation_time, file_date=1234567890.0)
+    iso.add_hard_link(udf_old_path='/foodir/foo', udf_new_path=new_path)
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(out)
+    for path in ('/foodir/foo', new_path):
+        entry = iso2.get_record(udf_path=path)
+        assert(_udf_date_fields(entry.access_time) == (2009, 2, 13, 23, 31, 30))
+        assert(_udf_date_fields(entry.mod_time) == (2009, 2, 13, 23, 31, 30))
+        assert(_udf_date_fields(entry.attr_time) == (2009, 2, 13, 23, 31, 30))
+        if creation_time is None:
+            assert(type(entry) is pycdlib.udf.UDFFileEntry)
+        else:
+            assert(type(entry) is pycdlib.udf.UDFExtendedFileEntry)
+            assert(_udf_date_fields(entry.creation_time) == (1970, 1, 1, 0, 0, 0))
+    iso2.close()
+
+def test_new_add_hard_link_file_date_unknown_keyword():
+    # file_date is only for new files, not for links to them.
+    iso = pycdlib.PyCdlib()
+    iso.new()
+    iso.add_fp(io.BytesIO(b'foo\n'), 4, '/FOO.;1')
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso.add_hard_link(iso_old_path='/FOO.;1', iso_new_path='/BAR.;1',
+                          file_date=1234567890.0)
+    assert(str(excinfo.value) == 'Unknown keyword file_date')
+    iso.close()

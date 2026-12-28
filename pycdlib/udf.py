@@ -3809,8 +3809,8 @@ class UDFFileEntry:
             return self.orig_extent_loc
         return self.new_extent_loc
 
-    def new(self, length, file_type, parent, log_block_size):
-        # type: (int, str, Optional[UDFFileEntry], int) -> None
+    def new(self, length, file_type, parent, log_block_size, *, date_seconds=None):
+        # type: (int, str, Optional[UDFFileEntry], int, Optional[float]) -> None
         """
         Create a new UDF File Entry.
 
@@ -3821,6 +3821,9 @@ class UDFFileEntry:
                 'file', or 'symlink'.
             parent: The parent UDF File Entry for this UDF File Entry.
             log_block_size: The logical block size for extents.
+            date_seconds: Time and date, in seconds since the epoch, to use for
+                the access, modification, and attribute times.  Defaults to
+                the current time when omitted.
         Returns:
             Nothing.
         """
@@ -3869,14 +3872,17 @@ class UDFFileEntry:
                 self.alloc_descs.append(short_ad)
                 len_left -= alloc_len
 
+        if date_seconds is None:
+            date_seconds = time.time()
+
         self.access_time = UDFTimestamp()
-        self.access_time.new(time.time())
+        self.access_time.new(date_seconds)
 
         self.mod_time = UDFTimestamp()
-        self.mod_time.new(time.time())
+        self.mod_time.new(date_seconds)
 
         self.attr_time = UDFTimestamp()
-        self.attr_time.new(time.time())
+        self.attr_time.new(date_seconds)
 
         self.extended_attr_icb = UDFLongAD()
         self.extended_attr_icb.new(0, 0)
@@ -3892,6 +3898,23 @@ class UDFFileEntry:
         self.parent = parent
 
         self._initialized = True
+
+    def copy_dates(self, other):
+        # type: (UDFFileEntry) -> None
+        """
+        Use the dates of another UDF File Entry for this one.
+
+        Args:
+            other: The UDF File Entry to take the dates from.
+        Returns:
+            Nothing.
+        """
+        if not self._initialized:
+            raise pycdlibexception.PyCdlibInternalError('UDF File Entry not initialized')
+
+        self.access_time = other.access_time
+        self.mod_time = other.mod_time
+        self.attr_time = other.attr_time
 
     def set_extent_location(self, new_location, tag_location):
         # type: (int, int) -> None
@@ -5266,8 +5289,9 @@ class UDFExtendedFileEntry(UDFFileEntry):
 
         return self.desc_tag.record(rec) + rec
 
-    def new(self, length, file_type, parent, log_block_size, creation_seconds=None):
-        # type: (int, str, Optional[UDFFileEntry], int, Optional[float]) -> None
+    def new(self, length, file_type, parent, log_block_size, creation_seconds=None,
+            *, date_seconds=None):
+        # type: (int, str, Optional[UDFFileEntry], int, Optional[float], Optional[float]) -> None
         """
         Create a new UDF Extended File Entry.  Reuses UDFFileEntry.new() for
         the shared fields, then overrides the descriptor tag to be 266 and
@@ -5281,22 +5305,43 @@ class UDFExtendedFileEntry(UDFFileEntry):
             parent: The parent UDF File Entry for this UDF File Entry.
             log_block_size: The logical block size for extents.
             creation_seconds: Time and date, in seconds since the epoch, to use
-                for the EFE creation_time field.  Defaults to the
-                current time when omitted.
+                for the EFE creation_time field.  Defaults to
+                date_seconds when omitted.
+            date_seconds: Time and date, in seconds since the epoch, to use for
+                the access, modification, and attribute times.  Defaults to
+                the current time when omitted.
         Returns:
             Nothing.
         """
-        UDFFileEntry.new(self, length, file_type, parent, log_block_size)
+        if date_seconds is None:
+            date_seconds = time.time()
+        UDFFileEntry.new(self, length, file_type, parent, log_block_size,
+                         date_seconds=date_seconds)
         self.desc_tag = UDFTag()
         self.desc_tag.new(266)  # FIXME: let the user set serial_number
 
         self.obj_size = self.info_len
         self.creation_time = UDFTimestamp()
         if creation_seconds is None:
-            creation_seconds = time.time()
+            creation_seconds = date_seconds
         self.creation_time.new(creation_seconds)
         self.stream_icb = UDFLongAD()
         self.stream_icb.new(0, 0)
+
+    def copy_dates(self, other):
+        # type: (UDFFileEntry) -> None
+        """
+        Use the dates of another UDF File Entry for this one.  The creation
+        time is only copied if the other one is an Extended File Entry too.
+
+        Args:
+            other: The UDF File Entry to take the dates from.
+        Returns:
+            Nothing.
+        """
+        UDFFileEntry.copy_dates(self, other)
+        if isinstance(other, UDFExtendedFileEntry):
+            self.creation_time = other.creation_time
 
 
 def symlink_to_bytes(symlink_target):
