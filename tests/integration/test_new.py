@@ -6642,6 +6642,44 @@ def test_new_udf_rm_directory_non_ascii(name):
 
     iso.open_fp(out)
     assert(list(iso.walk(udf_path='/')) == [('/', [], [])])
+    assert(list(iso.walk(iso_path='/')) == [('/', [], [])])
+    iso.close()
+
+def test_new_udf_rm_directory_non_ascii_nested():
+    # The parent is stored as latin-1 and the child as UTF-16.
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_directory('/DIR1', udf_path='/caf\xe9')
+    iso.add_directory('/DIR1/SUB', udf_path='/caf\xe9/\u65e5\u672c')
+
+    iso.rm_directory('/DIR1/SUB', udf_path='/caf\xe9/\u65e5\u672c')
+
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso.open_fp(out)
+    assert(list(iso.walk(udf_path='/')) == [('/', ['caf\xe9'], []), ('/caf\xe9', [], [])])
+    assert(list(iso.walk(iso_path='/')) == [('/', ['DIR1'], []), ('/DIR1', [], [])])
+    iso.close()
+
+@pytest.mark.parametrize('name', ['foo', 'f\xe9'])
+def test_new_udf_rm_directory_on_file(name):
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_fp(io.BytesIO(b'foo\n'), 4, '/FOO.;1', udf_path='/' + name)
+
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso.rm_directory(udf_path='/' + name)
+    assert(str(excinfo.value) == 'Cannot remove a file with rm_directory (try rm_file instead)')
+
+    # The file must still be there, and the ISO still writable.
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso.open_fp(out)
+    assert(list(iso.walk(udf_path='/')) == [('/', [], [name])])
     iso.close()
 
 def test_new_udf_rm_file():
