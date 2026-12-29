@@ -35,7 +35,7 @@ from pycdlib import utils
 from pycdlib.pycdlib import PyCdlib
 
 if TYPE_CHECKING:
-    from typing import BinaryIO, Literal, Optional, Union  # noqa: F401
+    from typing import Any, BinaryIO, List, Literal, Optional, Set, Tuple, Union  # noqa: F401
 
 
 def _find_record(iso, iso_path=None, rr_path=None, joliet_path=None,
@@ -55,6 +55,10 @@ def _find_record(iso, iso_path=None, rr_path=None, joliet_path=None,
         if iso.udf_root is None:
             raise pycdlibexception.PyCdlibInvalidInput('Cannot fetch a udf_path from a non-UDF ISO')
         (ident_unused, udf_child) = iso._find_udf_record(utils.normpath(udf_path))  # pylint: disable=protected-access
+        if udf_child is None:
+            # The File Identifier points at a File Entry that is all
+            # zeros, so there is no record to work with.
+            raise pycdlibexception.PyCdlibInvalidInput('Cannot edit an empty UDF File Entry in place')
         return udf_child
     if joliet_path is not None:
         if iso.joliet_vd is None:
@@ -215,6 +219,49 @@ def _do_modify_file_in_place(iso, fp, length, iso_path=None, rr_path=None,
             raise pycdlibexception.PyCdlibInternalError('Invalid record type')
 
 
+def _rewrite_udf_dir(iso, parent, old_length):
+    # type: (PyCdlib, udfmod.UDFFileEntry, int) -> None
+    """
+    Rewrite the File Identifier Descriptors of a UDF directory, and the
+    directory's File Entry, to disk.  The descriptors are written one after
+    the other from the start of the directory's extent, so the space that
+    a removed descriptor took up is closed; what is left over of the
+    ``old_length`` bytes that the directory used to take up is zeroed.
+    Nothing outside of the directory's extent and its File Entry is touched.
+    """
+    lbs = iso.logical_block_size
+    part_start = iso.udf_main_descs.partitions[0].part_start_location
+    first_extent = part_start + parent.alloc_descs[0].log_block_num
+
+    # A File Identifier Descriptor may span a block boundary, and its tag
+    # records the block that it starts in.  The ones after a removed
+    # descriptor have moved, so assign all of them again.
+    parts = []  # type: List[bytes]
+    length = 0
+    for fi_desc in parent.fi_descs.values():
+        extent = first_extent + length // lbs
+        fi_desc.set_extent_location(extent, extent - part_start)
+        rec = fi_desc.record()
+        parts.append(rec)
+        length += len(rec)
+
+    # Use the real length of what was written, not what the File Entry
+    # worked out, which does not account for any Implementation Use in a
+    # descriptor that was parsed.
+    parent.info_len = length
+    parent.alloc_descs[0].extent_length = length
+    parent.log_block_recorded = utils.ceiling_div(length, lbs)
+
+    old_end = utils.ceiling_div(old_length, lbs) * lbs
+    parts.append(b'\x00' * (old_end - length))
+
+    iso._seek_to_extent(first_extent)  # pylint: disable=protected-access
+    iso._cdfp.write(b''.join(parts))  # pylint: disable=protected-access
+
+    iso._seek_to_extent(parent.extent_location())  # pylint: disable=protected-access
+    iso._cdfp.write(parent.record())  # pylint: disable=protected-access
+
+
 def _do_rm_file(iso, iso_path=None, rr_path=None, joliet_path=None,
                 udf_path=None):
     # type: (PyCdlib, Optional[str], Optional[str], Optional[str], Optional[str]) -> None
@@ -223,17 +270,18 @@ def _do_rm_file(iso, iso_path=None, rr_path=None, joliet_path=None,
     :class:`pycdlib.pycdlib.PyCdlib` object's internal state; not a public API.
     Used by :meth:`InPlaceEditor.rm_file`.
 
-    Removes the file's directory record(s) from every tree the file
-    is linked into (ISO9660 and Joliet) and rewrites the affected
-    parent extents on disk.  The file's data extent stays as orphaned
-    bytes inside the volume -- PVD ``space_size`` is not adjusted
-    because the on-disk extent allocation doesn't change.
+    Removes the file's record from every tree the file is linked into
+    (ISO9660, Joliet, and UDF) and rewrites the affected parent
+    directories on disk.  The file's data extent, and its UDF File Entry,
+    stay as orphaned bytes inside the volume -- PVD ``space_size`` and the
+    UDF partition length are not adjusted because the on-disk extent
+    allocation doesn't change.
 
     Refuses on:
-     - UDF.
      - Directories.
      - Files referenced by El Torito (the boot catalog itself or any
        boot image entry).
+     - Files in a UDF directory that is not stored in a single extent.
     """
     if not iso._initialized:  # pylint: disable=protected-access
         raise pycdlibexception.PyCdlibInvalidInput('This object is not initialized; call either open() or new() to create an ISO')
@@ -241,16 +289,11 @@ def _do_rm_file(iso, iso_path=None, rr_path=None, joliet_path=None,
     if hasattr(iso._cdfp, 'mode') and not iso._cdfp.mode.startswith(('r+', 'w', 'a', 'rb+')):  # pylint: disable=protected-access
         raise pycdlibexception.PyCdlibInvalidInput('To modify a file in place, the original ISO must have been opened in a write mode (r+, w, or a)')
 
-    if iso.udf_root is not None:
-        raise pycdlibexception.PyCdlibInvalidInput('InPlaceEditor.rm_file does not support UDF ISOs yet; use PyCdlib.rm_file + write_fp() to produce a new ISO instead')
-
     child = _find_record(iso, iso_path, rr_path, joliet_path, udf_path)
-    # UDF ISOs were rejected above, so the lookup can only have gone
-    # through an ISO9660, Rock Ridge, or Joliet directory record.
-    if not isinstance(child, dr.DirectoryRecord):
-        raise pycdlibexception.PyCdlibInternalError('Unsupported record type for in-place rm_file')
 
-    if not child.is_file():
+    # A Rock Ridge symlink is a file as far as its Directory Record goes, but
+    # a UDF symlink has a file type of its own.
+    if not child.is_file() and not (isinstance(child, udfmod.UDFFileEntry) and child.is_symlink()):
         raise pycdlibexception.PyCdlibInvalidInput('Cannot remove a directory with rm_file')
 
     if iso.eltorito_boot_catalog is not None:
@@ -265,40 +308,58 @@ def _do_rm_file(iso, iso_path=None, rr_path=None, joliet_path=None,
             except pycdlibexception.PyCdlibInvalidInput:
                 raise pycdlibexception.PyCdlibInvalidInput("Cannot remove a file that is an El Torito boot image; use PyCdlib.rm_eltorito + write_fp() to produce a new ISO instead") from None
 
-    # Collect each linked record and its parent before removal --
-    # _rm_dr_link removes the record from inode.linked_records as it
-    # goes, so we snapshot the list up front and track which parents
-    # are affected.
-    affected_parents = []
-    seen_parents = set()  # type: set
-    linked_records = []  # type: list
-    if child.inode is not None:
-        for record, _is_pvd in child.inode.linked_records:
-            if not isinstance(record, dr.DirectoryRecord):
-                raise pycdlibexception.PyCdlibInternalError('Unsupported linked record type for in-place rm_file')
-            linked_records.append(record)
-            parent = record.parent
-            if id(parent) not in seen_parents:
-                seen_parents.add(id(parent))
-                affected_parents.append(parent)
-
-    # Remove from the in-memory tree.  _rm_dr_link does the per-record
-    # bookkeeping (removes from parent.children, removes from
-    # inode.linked_records, drops the inode when no more references
-    # remain, walks data_continuation chains for multi-extent files).
+    # Collect each linked record and its parent before removal -- the
+    # removal takes the record out of inode.linked_records as it goes, so
+    # we snapshot the list up front and track which parents are affected.
+    # A file without an Inode (a zero-length file that was parsed) is not
+    # linked to its records in the other trees, so only the record that
+    # was looked up is removed.  Everything that can be refused is refused
+    # here, before anything is changed.
     if child.inode is None:
-        iso._rm_dr_link(child)  # pylint: disable=protected-access
-        if id(child.parent) not in seen_parents:
-            seen_parents.add(id(child.parent))
-            affected_parents.append(child.parent)
+        records = [child]  # type: List[Any]
     else:
-        for rec in linked_records:
-            # Removing a file takes its Associated File with it.  If the
-            # two share their data, the Associated File is on this list as
-            # well, and it may be gone by the time it comes up.
-            if all(link is not rec for link, _is_pvd in child.inode.linked_records):
-                continue
-            iso._rm_dr_link(rec)  # pylint: disable=protected-access
+        records = [record for record, is_pvd_unused in child.inode.linked_records]
+
+    dr_parents = []  # type: List[Optional[dr.DirectoryRecord]]
+    udf_parents = []  # type: List[Tuple[udfmod.UDFFileEntry, int]]
+    seen_parents = set()  # type: Set[int]
+    for record in records:
+        if isinstance(record, dr.DirectoryRecord):
+            if id(record.parent) not in seen_parents:
+                seen_parents.add(id(record.parent))
+                dr_parents.append(record.parent)
+        elif isinstance(record, udfmod.UDFFileEntry):
+            if record.parent is None:
+                raise pycdlibexception.PyCdlibInternalError('Cannot remove a UDF record with no parent')
+            if id(record.parent) not in seen_parents:
+                # _rewrite_udf_dir writes the whole directory out as one
+                # extent outside of its File Entry.
+                if len(record.parent.alloc_descs) != 1 or isinstance(record.parent.alloc_descs[0], udfmod.UDFInlineAD):
+                    raise pycdlibexception.PyCdlibInvalidInput('InPlaceEditor.rm_file only supports UDF directories that are stored in a single extent; use PyCdlib.rm_file + write_fp() to produce a new ISO instead')
+                seen_parents.add(id(record.parent))
+                # Remember how much of the extent the directory takes up
+                # now, so that all of it can be rewritten afterwards.
+                udf_parents.append((record.parent,
+                                    record.parent.alloc_descs[0].extent_length))
+        else:
+            raise pycdlibexception.PyCdlibInternalError('Unsupported linked record type for in-place rm_file')
+
+    # Remove from the in-memory tree.  _rm_dr_link and _rm_udf_link do the
+    # per-record bookkeeping (remove from the parent, remove from
+    # inode.linked_records, drop the inode when no more references remain,
+    # walk data_continuation chains for multi-extent files).  The sizes
+    # that they return are ignored, since nothing on disk moves.
+    for record in records:
+        # Removing a file takes its Associated File with it.  If the two
+        # share their data, the Associated File is on this list as well,
+        # and it may be gone by the time it comes up.
+        if record.inode is not None and all(link is not record for link, is_pvd_unused in record.inode.linked_records):
+            continue
+
+        if isinstance(record, udfmod.UDFFileEntry):
+            iso._rm_udf_link(record)  # pylint: disable=protected-access
+        else:
+            iso._rm_dr_link(record)  # pylint: disable=protected-access
 
     # Commit the change to disk.  Rewrite each affected parent's
     # directory extent (the existing _rewrite_dir_record_extent
@@ -307,7 +368,7 @@ def _do_rm_file(iso, iso_path=None, rr_path=None, joliet_path=None,
     # propagate any data_length shrinkage from _remove_child's
     # underflow handler.
     rewritten = set()  # type: set
-    for parent in affected_parents:
+    for parent in dr_parents:
         node = parent  # type: Optional[dr.DirectoryRecord]
         while node is not None and id(node) not in rewritten:
             rewritten.add(id(node))
@@ -331,6 +392,17 @@ def _do_rm_file(iso, iso_path=None, rr_path=None, joliet_path=None,
         iso.enhanced_vd.copy_sizes(iso.pvd)
         iso._seek_to_extent(iso.enhanced_vd.extent_location())  # pylint: disable=protected-access
         iso._cdfp.write(iso.enhanced_vd.record())  # pylint: disable=protected-access
+
+    # Now the UDF side.  A UDF directory only says how long it is in its
+    # own File Entry, so unlike ISO9660 there is nothing to walk up to.
+    for udf_parent, old_length in udf_parents:
+        _rewrite_udf_dir(iso, udf_parent, old_length)
+
+    # Removing a File Identifier Descriptor took the file out of the count
+    # of files in the Logical Volume Integrity Descriptor.
+    if udf_parents and iso.udf_logical_volume_integrity is not None:
+        iso._seek_to_extent(iso.udf_logical_volume_integrity.extent_location())  # pylint: disable=protected-access
+        iso._cdfp.write(iso.udf_logical_volume_integrity.record())  # pylint: disable=protected-access
 
 
 def _do_add_fp(iso, data_source, length, manage_fp, iso_path,
@@ -566,11 +638,16 @@ class InPlaceEditor:
         """
         Remove a file from the ISO in place.
 
-        The file's directory record is removed from every tree the
-        file is linked into (ISO9660 and Joliet) and the affected
-        parent extents are rewritten on disk.  The file's data extent
-        stays as orphaned bytes inside the volume -- the volume's
-        on-disk size doesn't shrink.
+        The file's record is removed from every tree the file is
+        linked into (ISO9660, Joliet, and UDF) and the affected parent
+        directories are rewritten on disk.  The file's data extent, and
+        its UDF File Entry, stay as orphaned bytes inside the volume --
+        the volume's on-disk size doesn't shrink.
+
+        The trees are tied together by the file's data extent, and a
+        zero-byte file or a symlink has none.  One of those therefore only
+        has its entry in the tree it was looked up through removed, so
+        this method must be called once per tree to remove it completely.
 
         Constraints:
          - The path must identify an existing file, not a directory, and
@@ -578,8 +655,9 @@ class InPlaceEditor:
            be given to identify it.  The file is looked up through that
            one view; every other view of the same file is removed as well.
          - The file must not be the El Torito boot catalog or a boot image.
-         - The ISO must not be a UDF ISO (UDF in-place rm is not
-           supported yet).
+         - On a UDF ISO, the UDF directory that the file is in must be
+           stored in a single extent, which is how PyCdlib and most
+           other tools write them.
 
         Args:
             iso_path: The ISO9660 absolute path identifying the file.
