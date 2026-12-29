@@ -3040,6 +3040,31 @@ def test_udffileentry_set_data_length_too_large():
         fe.set_data_length(0x3ffff800 + 2048 + 1)
     assert(str(excinfo.value) == 'Cannot increase the size of a UDF file beyond the current descriptor')
 
+def test_udffileentry_set_data_length_empty_long_ad():
+    # An empty file written by another tool may be marked as using long
+    # allocation descriptors; the short one added here has to match the flags.
+    fe = pycdlib.udf.UDFFileEntry()
+    fe.new(0, 'file', None, 2048)
+    fe.icb_tag.flags |= 1
+
+    fe.set_data_length(5)
+    assert(isinstance(fe.alloc_descs[0], pycdlib.udf.UDFShortAD))
+    assert(fe.alloc_descs[0].extent_length == 5)
+    assert(fe.icb_tag.flags == 560)
+
+def test_udffileentry_set_data_length_embedded():
+    # Data embedded in the File Entry does not use any logical blocks.
+    fe = pycdlib.udf.UDFFileEntry()
+    fe.new(0, 'file', None, 2048)
+    fe.icb_tag.flags |= 3
+    inline_ad = pycdlib.udf.UDFInlineAD()
+    inline_ad.new(8, 0, 176)
+    fe.alloc_descs = [inline_ad]
+    fe.info_len = 8
+
+    fe.set_data_length(5)
+    assert(fe.log_block_recorded == 0)
+
 def test_udffileentry_remove_file_ident_desc_by_name_no_file_entry():
     parent = pycdlib.udf.UDFFileEntry()
     parent.new(0, 'dir', None, 2048)
