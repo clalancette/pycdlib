@@ -3766,6 +3766,96 @@ def test_new_udf_rm_file_updates_blocks_recorded(tmpdir):
     assert(len(_udf_names(iso3)) == 30)
     iso3.close()
 
+@pytest.mark.parametrize('new_length,blocks', [(100, 1), (2048, 1), (2049, 2), (9000, 5), (0, 0)])
+def test_new_udf_update_file_contents_updates_blocks_recorded(new_length, blocks):
+    # Changing the length of a file has to change the number of blocks
+    # that its UDF File Entry says are recorded.
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_fp(io.BytesIO(b'a' * 5000), 5000, '/A.;1', udf_path='/a')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(out)
+    assert(iso2.get_record(udf_path='/a').log_block_recorded == 3)
+    iso2.update_file_contents_fp(io.BytesIO(b'b' * new_length), new_length, udf_path='/a')
+    out2 = io.BytesIO()
+    iso2.write_fp(out2)
+    iso2.close()
+
+    iso3 = pycdlib.PyCdlib()
+    iso3.open_fp(out2)
+    entry = iso3.get_record(udf_path='/a')
+    assert(entry.info_len == new_length)
+    assert(entry.log_block_recorded == blocks)
+    buf = io.BytesIO()
+    iso3.get_file_from_iso_fp(buf, udf_path='/a')
+    assert(buf.getvalue() == b'b' * new_length)
+    iso3.close()
+
+def test_new_in_place_editor_modify_file_udf_updates_blocks_recorded(tmpdir):
+    iso_path = str(tmpdir.join('test.iso'))
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_fp(io.BytesIO(b'a' * 5000), 5000, '/A.;1', udf_path='/a')
+    with open(iso_path, 'wb') as f:
+        iso.write_fp(f)
+    iso.close()
+
+    with pycdlib.InPlaceEditor(iso_path) as ed:
+        ed.modify_file(io.BytesIO(b'b' * 100), 100, udf_path='/a')
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open(iso_path)
+    entry = iso2.get_record(udf_path='/a')
+    assert(entry.info_len == 100)
+    assert(entry.log_block_recorded == 1)
+    buf = io.BytesIO()
+    iso2.get_file_from_iso_fp(buf, udf_path='/a')
+    assert(buf.getvalue() == b'b' * 100)
+    iso2.close()
+
+def test_new_udf_extended_file_entry_object_size():
+    # A UDF Extended File Entry, which is what a creation time gets, has
+    # an Object Size next to its Information Length.  With no named
+    # streams the two are the same, whatever is done to the entry.
+    def check(iso, names):
+        assert(_udf_names(iso, '/d') == names)
+        for path in ['/d'] + ['/d/' + name.decode() for name in names]:
+            entry = iso.get_record(udf_path=path)
+            assert(isinstance(entry, pycdlib.udf.UDFExtendedFileEntry))
+            assert(entry.obj_size == entry.info_len)
+            assert(entry.log_block_recorded == (entry.info_len + 2047) // 2048)
+
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_directory('/D', udf_path='/d', creation_time=1234567890.0)
+    iso.add_fp(io.BytesIO(b'a' * 5000), 5000, '/D/A.;1', udf_path='/d/a', creation_time=1234567890.0)
+    iso.add_fp(io.BytesIO(b'b' * 10), 10, '/D/B.;1', udf_path='/d/b', creation_time=1234567890.0)
+    check(iso, [b'a', b'b'])
+    assert(iso.get_record(udf_path='/d').obj_size > 0)
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(out)
+    check(iso2, [b'a', b'b'])
+    iso2.update_file_contents_fp(io.BytesIO(b'c' * 100), 100, udf_path='/d/a')
+    iso2.rm_file(udf_path='/d/b')
+    check(iso2, [b'a'])
+    out2 = io.BytesIO()
+    iso2.write_fp(out2)
+    iso2.close()
+
+    iso3 = pycdlib.PyCdlib()
+    iso3.open_fp(out2)
+    check(iso3, [b'a'])
+    assert(iso3.get_record(udf_path='/d/a').obj_size == 100)
+    iso3.close()
+
 def test_new_in_place_editor_rm_file_udf_rejects_multi_extent_directory(tmpdir):
     # A UDF directory whose entries are spread over more than one extent
     # cannot be rewritten in place.  pycdlib never writes one, so give the

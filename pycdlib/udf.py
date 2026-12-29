@@ -3911,6 +3911,23 @@ class UDFFileEntry:
         self.desc_tag.tag_location = tag_location
         self.unique_id = new_location
 
+    def _set_info_len(self, length, logical_block_size):
+        # type: (int, int) -> None
+        """
+        Set the Information Length of this UDF File Entry, along with the
+        other fields that follow from it.
+
+        Args:
+            length: The new Information Length.
+            logical_block_size: The logical block size to use.
+        Returns:
+            Nothing.
+        """
+        self.info_len = length
+        # Data embedded in the File Entry (type 3) uses no logical blocks.
+        if (self.icb_tag.flags & 0x7) != 3:
+            self.log_block_recorded = utils.ceiling_div(length, logical_block_size)
+
     def add_file_ident_desc(self, new_fi_desc, logical_block_size):
         # type: (UDFFileIdentifierDescriptor, int) -> int
         """
@@ -3944,10 +3961,8 @@ class UDFFileEntry:
         if self.info_len > 0:
             old_num_extents = utils.ceiling_div(self.info_len, logical_block_size)
 
-        self.info_len += num_bytes_to_add
+        self._set_info_len(self.info_len + num_bytes_to_add, logical_block_size)
         new_num_extents = utils.ceiling_div(self.info_len, logical_block_size)
-
-        self.log_block_recorded = new_num_extents
 
         self.alloc_descs[0].extent_length = self.info_len
         if new_fi_desc.is_dir():
@@ -3981,9 +3996,8 @@ class UDFFileEntry:
             self.file_link_count -= 1
 
         old_num_extents = utils.ceiling_div(self.info_len, logical_block_size)
-        self.info_len -= this_desc.length()
+        self._set_info_len(self.info_len - this_desc.length(), logical_block_size)
         new_num_extents = utils.ceiling_div(self.info_len, logical_block_size)
-        self.log_block_recorded = new_num_extents
         self.alloc_descs[0].extent_length = self.info_len
 
         del self.fi_descs[name]
@@ -4063,12 +4077,15 @@ class UDFFileEntry:
                 index += 1
                 len_left -= this_len
 
-            self.alloc_descs = self.alloc_descs[:alloc_descs_needed]
+            if alloc_descs_needed != len(self.alloc_descs):
+                # With fewer descriptors this File Entry is shorter than it
+                # was, so the length that the tag CRC covered when it was
+                # parsed no longer applies.
+                self.alloc_descs = self.alloc_descs[:alloc_descs_needed]
+                self.desc_tag.desc_crc_length = -1
 
-        self.info_len = length
-        # Data embedded in the File Entry (type 3) uses no logical blocks.
-        if (self.icb_tag.flags & 0x7) != 3:
-            self.log_block_recorded = utils.ceiling_div(length, 2048)
+        # UDF is only supported with a logical block size of 2048.
+        self._set_info_len(length, 2048)
 
     def is_file(self):
         # type: () -> bool
@@ -4208,8 +4225,7 @@ class UDFFileEntry:
         if length > self.info_len:
             raise pycdlibexception.PyCdlibInvalidISO('UDF directory is shorter than the File Identifiers in it')
 
-        self.info_len -= length
-        self.log_block_recorded = utils.ceiling_div(self.info_len, logical_block_size)
+        self._set_info_len(self.info_len - length, logical_block_size)
         alloc_desc.extent_length -= length
 
     def is_dot(self):
@@ -5363,20 +5379,24 @@ class UDFExtendedFileEntry(UDFFileEntry):
         self.stream_icb = UDFLongAD()
         self.stream_icb.new(0, 0)
 
-    def set_data_length(self, length):
-        # type: (int) -> None
+    def _set_info_len(self, length, logical_block_size):
+        # type: (int, int) -> None
         """
-        Set the length of the data that this UDF Extended File Entry points to.
+        Set the Information Length of this UDF Extended File Entry, along
+        with the other fields that follow from it.
 
         Args:
-            length: The new length for the data.
+            length: The new Information Length.
+            logical_block_size: The logical block size to use.
         Returns:
             Nothing.
         """
-        old_len = self.get_data_length()
-        UDFFileEntry.set_data_length(self, length)
-        # The object size also counts any named streams, which don't change.
-        self.obj_size += length - old_len
+        # The Object Size is the Information Length plus the length of any
+        # named streams (ECMA-167, Part 4, 14.17.11), so move it by the same
+        # amount.  It can never be less than the Information Length, though,
+        # which also puts right an Object Size that was recorded too small.
+        self.obj_size = max(self.obj_size + length - self.info_len, length)
+        UDFFileEntry._set_info_len(self, length, logical_block_size)
 
 
 def symlink_to_bytes(symlink_target):
