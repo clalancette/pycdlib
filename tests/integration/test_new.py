@@ -10839,6 +10839,94 @@ def test_new_udf_unrecorded_sector_ends_descriptor_sequence():
         assert(buf.getvalue() == contents)
     iso3.close()
 
+def test_new_udf_end_of_extent_ends_descriptor_sequence():
+    # ECMA-167, Part 3, 8.4.2 also allows a descriptor sequence to just run
+    # to the end of its extent.  Shorten the main sequence's extent in the
+    # anchors so that it stops right before the terminator.
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_fp(io.BytesIO(b'a'), 1, '/A.;1', udf_path='/a')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    main_start = iso.udf_anchors[0].main_vd.extent_location
+    term_extent = iso.udf_main_descs.terminator.extent_location()
+    anchor_extents = [anchor.extent_location() for anchor in iso.udf_anchors]
+    iso.close()
+
+    data = bytearray(out.getvalue())
+    for extent in anchor_extents:
+        anchor = pycdlib.udf.parse_anchor(bytes(data[extent * 2048:(extent + 1) * 2048]), extent)
+        anchor.main_vd.extent_length = (term_extent - main_start) * 2048
+        rec = anchor.record()
+        data[extent * 2048:extent * 2048 + len(rec)] = rec
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(io.BytesIO(bytes(data)))
+    assert(not iso2.udf_main_descs.terminator.initialized)
+    assert(iso2.udf_reserve_descs.terminator.initialized)
+    assert(len(iso2.udf_main_descs.partitions) == 1)
+    assert(len(iso2.udf_main_descs.logical_volumes) == 1)
+    assert(len(iso2.udf_main_descs.unallocated_space) == 1)
+    iso2.add_fp(io.BytesIO(b'b'), 1, '/B.;1', udf_path='/b')
+    out2 = io.BytesIO()
+    iso2.write_fp(out2)
+    iso2.close()
+
+    iso3 = pycdlib.PyCdlib()
+    iso3.open_fp(out2)
+    assert(len(iso3.udf_main_descs.unallocated_space) == 1)
+    for path, contents in (('/a', b'a'), ('/b', b'b')):
+        buf = io.BytesIO()
+        iso3.get_file_from_iso_fp(buf, udf_path=path)
+        assert(buf.getvalue() == contents)
+    iso3.close()
+
+@pytest.mark.parametrize('missing,name', [('partitions', 'Partition'), ('logical_volumes', 'Logical')])
+def test_new_udf_descriptor_sequence_missing_required(missing, name):
+    # End the main sequence early, so that a descriptor that the rest of the
+    # code depends on is never seen.
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    missing_extent = getattr(iso.udf_main_descs, missing)[0].extent_location()
+    term_extent = iso.udf_main_descs.terminator.extent_location()
+    iso.close()
+
+    data = bytearray(out.getvalue())
+    data[missing_extent * 2048:(missing_extent + 1) * 2048] = data[term_extent * 2048:(term_extent + 1) * 2048]
+
+    iso2 = pycdlib.PyCdlib()
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
+        iso2.open_fp(io.BytesIO(bytes(data)))
+    assert(str(excinfo.value) == 'At least one UDF %s Volume Descriptor required' % (name))
+
+@pytest.mark.parametrize('missing', ['partitions', 'logical_volumes'])
+def test_new_udf_reserve_descriptor_sequence_missing_required(missing):
+    # Only the main sequence is used to find things, so an ISO with a
+    # reserve sequence that ends early can still be opened and read.
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_fp(io.BytesIO(b'a'), 1, '/A.;1', udf_path='/a')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    missing_extent = getattr(iso.udf_reserve_descs, missing)[0].extent_location()
+    term_extent = iso.udf_reserve_descs.terminator.extent_location()
+    iso.close()
+
+    data = bytearray(out.getvalue())
+    data[missing_extent * 2048:(missing_extent + 1) * 2048] = data[term_extent * 2048:(term_extent + 1) * 2048]
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(io.BytesIO(bytes(data)))
+    assert(len(getattr(iso2.udf_reserve_descs, missing)) == 0)
+    assert(len(iso2.udf_main_descs.partitions) == 1)
+    assert(len(iso2.udf_main_descs.logical_volumes) == 1)
+    buf = io.BytesIO()
+    iso2.get_file_from_iso_fp(buf, udf_path='/a')
+    assert(buf.getvalue() == b'a')
+    iso2.close()
+
 def _three_anchor_udf_iso():
     # Build a UDF ISO carrying the optional middle anchor at N-256 (ECMA-167
     # Part 3 8.4.2.1), which pycdlib never generates itself.  The ISO is tiny

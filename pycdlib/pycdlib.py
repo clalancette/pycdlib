@@ -2502,6 +2502,15 @@ class PyCdlib:
         # Parse the Main Volume Descriptor Sequence.
         self.udf_main_descs = self._parse_udf_vol_descs(self.udf_anchors[0].main_vd)
 
+        # The rest of the code needs to know where the partition starts and
+        # where the Logical Volume Integrity Sequence is, and it gets both
+        # from the main sequence.
+        if not self.udf_main_descs.partitions:
+            raise pycdlibexception.PyCdlibInvalidISO('At least one UDF Partition Volume Descriptor required')
+
+        if not self.udf_main_descs.logical_volumes:
+            raise pycdlibexception.PyCdlibInvalidISO('At least one UDF Logical Volume Descriptor required')
+
         # ECMA-167, Part 3, 8.4.2 and 8.4.2.2 says that the anchors *may*
         # identify a reserve volume descriptor sequence.  10.2.3 says that
         # a reserve volume sequence is identified if the length is > 0.
