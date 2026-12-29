@@ -5331,9 +5331,9 @@ def test_new_overflow_correct_extents2():
 
     iso.close()
 
-def test_new_rr_moved_allows_duplicate_name():
-    # Relocated directories from different parents can have the same name,
-    # so names under RR_MOVED are allowed to collide.
+def _rr_moved_iso():
+    # Make a Rock Ridge ISO where /DIR1/.../DIR8 is deep enough that DIR8
+    # was relocated to RR_MOVED.
     iso = pycdlib.PyCdlib()
     iso.new(rock_ridge='1.09')
 
@@ -5342,14 +5342,72 @@ def test_new_rr_moved_allows_duplicate_name():
         path += '/DIR%d' % (i)
         iso.add_directory(path, rr_name='dir%d' % (i))
 
-    # DIR8 was relocated, so RR_MOVED already has an entry by that name.
-    iso.add_directory('/RR_MOVED/DIR8', rr_name='dir8')
+    return iso
 
+def _rr_moved_names(iso):
     rr_moved = iso.pvd.root_directory_record().children[3]
     assert(rr_moved.file_identifier() == b'RR_MOVED')
-    assert([c.file_identifier() for c in rr_moved.children[2:]] == [b'DIR8', b'DIR8'])
+    return [c.file_identifier() for c in rr_moved.children[2:]]
+
+def test_new_rr_moved_add_duplicate_directory():
+    iso = _rr_moved_iso()
+
+    # A directory added to RR_MOVED by name is not a relocated one, so it
+    # cannot have the same name as something already there.
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso.add_directory('/RR_MOVED/DIR8', rr_name='dir8')
+    assert(str(excinfo.value) == 'Failed adding duplicate name to parent')
+    assert(_rr_moved_names(iso) == [b'DIR8'])
 
     iso.close()
+
+def test_new_rr_moved_add_duplicate_file():
+    iso = _rr_moved_iso()
+
+    iso.add_fp(io.BytesIO(b'a'), 1, '/RR_MOVED/FOO.;1', rr_name='foo')
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso.add_fp(io.BytesIO(b'b'), 1, '/RR_MOVED/FOO.;1', rr_name='foo')
+    assert(str(excinfo.value) == 'Failed adding duplicate name to parent')
+    assert(_rr_moved_names(iso) == [b'DIR8', b'FOO.;1'])
+
+    iso.close()
+
+def test_new_rr_moved_relocate_duplicate_name():
+    # A second directory that is relocated with the same name as the first
+    # one gets a new name under RR_MOVED.
+    iso = _rr_moved_iso()
+
+    iso.add_directory('/DIR1/DIR2/DIR3/DIR4/DIR5/DIR6/OTHER7', rr_name='other7')
+    iso.add_directory('/DIR1/DIR2/DIR3/DIR4/DIR5/DIR6/OTHER7/DIR8', rr_name='dir8')
+    assert(_rr_moved_names(iso) == [b'DIR8', b'DIR8000'])
+
+    iso.close()
+
+def test_new_rr_moved_parse_duplicate_directory():
+    # pycdlib never gives two directories under RR_MOVED the same name, but
+    # an ISO that has them like that can still be opened.  Make one by
+    # renaming one of two directories in an ISO that was written out.
+    iso = _rr_moved_iso()
+    iso.add_directory('/RR_MOVED/DIR9', rr_name='dir9')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    data = out.getvalue()
+    # Once in the directory record, and once in each of the two path tables.
+    assert(data.count(b'DIR9') == 3)
+    data = data.replace(b'DIR9', b'DIR8')
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(io.BytesIO(data))
+    assert(_rr_moved_names(iso2) == [b'DIR8', b'DIR8'])
+
+    # That does not make the name available when adding, though.
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso2.add_directory('/RR_MOVED/DIR8', rr_name='dir8')
+    assert(str(excinfo.value) == 'Failed adding duplicate name to parent')
+
+    iso2.close()
 
 def _associated_file_iso(**kwargs):
     # An Associated File (ECMA-119, 6.5.4) has the same name as the file it
