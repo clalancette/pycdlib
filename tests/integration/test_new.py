@@ -5767,6 +5767,31 @@ def test_new_rm_directory_joliet_only():
 
     iso.close()
 
+@pytest.mark.parametrize('path, error', [
+    ('/', 'Cannot remove base directory'),
+    ('/foo', 'Cannot remove a file with rm_directory (try rm_file instead)'),
+    ('/dir1', 'Directory must be empty to use rm_directory'),
+])
+def test_new_rm_directory_joliet_invalid(path, error):
+    iso = pycdlib.PyCdlib()
+    iso.new(joliet=3)
+    iso.add_fp(io.BytesIO(b'foo\n'), 4, '/FOO.;1', joliet_path='/foo')
+    iso.add_directory('/DIR1', joliet_path='/dir1')
+    iso.add_directory('/DIR1/SUB', joliet_path='/dir1/sub')
+
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso.rm_directory(joliet_path=path)
+    assert(str(excinfo.value) == error)
+
+    # Nothing must have been removed, and the ISO must still be writable.
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso.open_fp(out)
+    assert(list(iso.walk(joliet_path='/')) == [('/', ['dir1'], ['foo']), ('/dir1', ['sub'], []), ('/dir1/sub', [], [])])
+    iso.close()
+
 @uses_deprecated("get_and_write_fp")
 def test_new_get_and_write_dir():
     iso = pycdlib.PyCdlib()
