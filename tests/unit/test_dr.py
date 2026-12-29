@@ -314,6 +314,20 @@ def test_dr_track_child_not_initialized():
         dr.track_child(None, 2048)
     assert(str(excinfo.value) == 'Directory Record not initialized')
 
+def test_dr_add_continuation_not_initialized():
+    dr = pycdlib.dr.DirectoryRecord()
+
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInternalError) as excinfo:
+        dr.add_continuation(None, 2048)
+    assert(str(excinfo.value) == 'Directory Record not initialized')
+
+def test_dr_track_continuation_not_initialized():
+    dr = pycdlib.dr.DirectoryRecord()
+
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInternalError) as excinfo:
+        dr.track_continuation(None, 2048)
+    assert(str(excinfo.value) == 'Directory Record not initialized')
+
 def test_dr_remove_child_not_initialized():
     dr = pycdlib.dr.DirectoryRecord()
 

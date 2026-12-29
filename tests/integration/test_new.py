@@ -5331,6 +5331,257 @@ def test_new_overflow_correct_extents2():
 
     iso.close()
 
+def test_new_rr_moved_allows_duplicate_name():
+    # Relocated directories from different parents can have the same name,
+    # so names under RR_MOVED are allowed to collide.
+    iso = pycdlib.PyCdlib()
+    iso.new(rock_ridge='1.09')
+
+    path = ''
+    for i in range(1, 9):
+        path += '/DIR%d' % (i)
+        iso.add_directory(path, rr_name='dir%d' % (i))
+
+    # DIR8 was relocated, so RR_MOVED already has an entry by that name.
+    iso.add_directory('/RR_MOVED/DIR8', rr_name='dir8')
+
+    rr_moved = iso.pvd.root_directory_record().children[3]
+    assert(rr_moved.file_identifier() == b'RR_MOVED')
+    assert([c.file_identifier() for c in rr_moved.children[2:]] == [b'DIR8', b'DIR8'])
+
+    iso.close()
+
+def _associated_file_iso(**kwargs):
+    # An Associated File (ECMA-119, 6.5.4) has the same name as the file it
+    # goes with.  pycdlib cannot create one, so make an ISO with a file and
+    # then set the Associated File bit in its directory record.
+    iso = pycdlib.PyCdlib()
+    iso.new(**kwargs)
+    if 'rock_ridge' in kwargs:
+        iso.add_fp(io.BytesIO(b'assoc'), 5, '/FOO.;1', rr_name='foo', joliet_path='/foo')
+    else:
+        iso.add_fp(io.BytesIO(b'assoc'), 5, '/FOO.;1')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    root_extent = iso.pvd.root_directory_record().extent_location()
+    iso.close()
+
+    data = bytearray(out.getvalue())
+    root_offset = root_extent * 2048
+    # The file flags are 8 bytes before the file identifier.
+    flags_offset = data.index(b'FOO.;1', root_offset, root_offset + 2048) - 8
+    assert(data[flags_offset] == 0)
+    data[flags_offset] = 1 << pycdlib.dr.DirectoryRecord.FILE_FLAG_ASSOCIATED_FILE_BIT
+
+    return bytes(data)
+
+def _foo_records(iso):
+    # Whether each record named FOO.;1 in the root is an Associated File.
+    return [bool(c.is_associated_file()) for c in iso.pvd.root_directory_record().children if c.file_identifier() == b'FOO.;1']
+
+def _check_foo_not_found(iso, **kwargs):
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso.get_record(**kwargs)
+    assert(str(excinfo.value) == 'Could not find path')
+
+def _check_foo_is_regular(iso, **kwargs):
+    buf = io.BytesIO()
+    iso.get_file_from_iso_fp(buf, **kwargs)
+    assert(buf.getvalue() == b'regular')
+    assert(not iso.get_record(**kwargs).is_associated_file())
+
+def test_new_add_file_next_to_associated_file():
+    iso = pycdlib.PyCdlib()
+    iso.open_fp(io.BytesIO(_associated_file_iso()))
+    assert(_foo_records(iso) == [True])
+
+    # A path never finds an Associated File, though it is still listed.
+    _check_foo_not_found(iso, iso_path='/FOO.;1')
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso.rm_file(iso_path='/FOO.;1')
+    assert(str(excinfo.value) == 'Could not find path')
+    assert([c.file_identifier() for c in iso.list_children(iso_path='/')] == [b'.', b'..', b'FOO.;1'])
+
+    # The name is only taken by the Associated File, so the file itself can
+    # still be added, and its record goes after the Associated File's.
+    iso.add_fp(io.BytesIO(b'regular'), 7, '/FOO.;1')
+    assert(_foo_records(iso) == [True, False])
+
+    # Now the path finds the file, not the Associated File in front of it.
+    _check_foo_is_regular(iso, iso_path='/FOO.;1')
+
+    # Now the name really is in use.
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso.add_fp(io.BytesIO(b'again'), 5, '/FOO.;1')
+    assert(str(excinfo.value) == 'Failed adding duplicate name to parent')
+
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    # The order has to survive being written out and parsed again.
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(out)
+    assert(_foo_records(iso2) == [True, False])
+    foos = [c for c in iso2.pvd.root_directory_record().children if c.file_identifier() == b'FOO.;1']
+    assert([c.data_length for c in foos] == [5, 7])
+    assert(foos[0].data_continuation is None)
+    _check_foo_is_regular(iso2, iso_path='/FOO.;1')
+
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso2.add_fp(io.BytesIO(b'again'), 5, '/FOO.;1')
+    assert(str(excinfo.value) == 'Failed adding duplicate name to parent')
+    iso2.close()
+
+def test_new_rm_file_removes_associated_file():
+    iso = pycdlib.PyCdlib()
+    iso.open_fp(io.BytesIO(_associated_file_iso()))
+    iso.add_fp(io.BytesIO(b'regular'), 7, '/FOO.;1')
+    iso.add_fp(io.BytesIO(b'other'), 5, '/BAR.;1')
+    assert(_foo_records(iso) == [True, False])
+    assert(len(iso.inodes) == 3)
+
+    # The Associated File goes with the file, so removing the file removes
+    # both of them, along with the data of both.
+    iso.rm_file(iso_path='/FOO.;1')
+    assert(_foo_records(iso) == [])
+    assert(len(iso.inodes) == 1)
+    _check_foo_not_found(iso, iso_path='/FOO.;1')
+
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(out)
+    assert([c.file_identifier() for c in iso2.list_children(iso_path='/')] == [b'.', b'..', b'BAR.;1'])
+    assert(b'assoc' not in out.getvalue())
+    assert(b'regular' not in out.getvalue())
+    iso2.close()
+
+def test_new_rm_hard_link_removes_associated_file():
+    iso = pycdlib.PyCdlib()
+    iso.open_fp(io.BytesIO(_associated_file_iso()))
+    iso.add_fp(io.BytesIO(b'regular'), 7, '/FOO.;1')
+    assert(_foo_records(iso) == [True, False])
+
+    iso.rm_hard_link(iso_path='/FOO.;1')
+    assert(_foo_records(iso) == [])
+    assert(len(iso.inodes) == 0)
+    iso.close()
+
+def test_new_rm_zero_length_file_removes_associated_file():
+    # A zero-length file that was parsed has no data to tie it to anything
+    # else, but its Associated File still goes with it.
+    iso = pycdlib.PyCdlib()
+    iso.open_fp(io.BytesIO(_associated_file_iso()))
+    iso.add_fp(io.BytesIO(b''), 0, '/FOO.;1')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(out)
+    assert(_foo_records(iso2) == [True, False])
+    assert(iso2.get_record(iso_path='/FOO.;1').data_length == 0)
+    assert(len(iso2.inodes) == 2)
+
+    iso2.rm_file(iso_path='/FOO.;1')
+    assert(_foo_records(iso2) == [])
+    assert(len(iso2.inodes) == 0)
+    iso2.close()
+
+def test_new_associated_file_rr_and_joliet_paths():
+    iso = pycdlib.PyCdlib()
+    iso.open_fp(io.BytesIO(_associated_file_iso(rock_ridge='1.09', joliet=3)))
+    assert(_foo_records(iso) == [True])
+
+    # The Rock Ridge path does not find the Associated File either.  The
+    # Joliet record was not changed, so that one is an ordinary file.
+    _check_foo_not_found(iso, iso_path='/FOO.;1')
+    _check_foo_not_found(iso, rr_path='/foo')
+    assert(not iso.get_record(joliet_path='/foo').is_associated_file())
+
+    iso.add_fp(io.BytesIO(b'regular'), 7, '/FOO.;1', rr_name='foo', joliet_path='/bar')
+    assert(_foo_records(iso) == [True, False])
+    _check_foo_is_regular(iso, iso_path='/FOO.;1')
+    _check_foo_is_regular(iso, rr_path='/foo')
+
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(out)
+    assert(_foo_records(iso2) == [True, False])
+    _check_foo_is_regular(iso2, iso_path='/FOO.;1')
+    _check_foo_is_regular(iso2, rr_path='/foo')
+
+    iso2.rm_file(iso_path='/FOO.;1')
+    assert(_foo_records(iso2) == [])
+    _check_foo_not_found(iso2, rr_path='/foo')
+    iso2.close()
+
+def test_new_in_place_rm_file_removes_associated_file(tmp_path):
+    isofile = tmp_path / 'assoc.iso'
+    iso = pycdlib.PyCdlib()
+    iso.open_fp(io.BytesIO(_associated_file_iso()))
+    iso.add_fp(io.BytesIO(b'regular'), 7, '/FOO.;1')
+    iso.add_fp(io.BytesIO(b'other'), 5, '/BAR.;1')
+    iso.write(str(isofile))
+    iso.close()
+
+    with pycdlib.InPlaceEditor(str(isofile)) as editor:
+        editor.rm_file(iso_path='/FOO.;1')
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open(str(isofile))
+    assert([c.file_identifier() for c in iso2.list_children(iso_path='/')] == [b'.', b'..', b'BAR.;1'])
+    assert(len(iso2.inodes) == 1)
+    iso2.close()
+
+def test_new_in_place_rm_file_associated_file_shares_data(tmp_path):
+    # Make a directory where FOO.;1 and its Associated File point at the
+    # same data, with the record of the file first, by turning the record
+    # of a second file into the Associated File.
+    isofile = tmp_path / 'assoc.iso'
+    iso = pycdlib.PyCdlib()
+    iso.new()
+    iso.add_fp(io.BytesIO(b'regular'), 7, '/FOO.;1')
+    iso.add_fp(io.BytesIO(b'another'), 7, '/FOP.;1')
+    iso.add_fp(io.BytesIO(b'other'), 5, '/BAR.;1')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    root_extent = iso.pvd.root_directory_record().extent_location()
+    iso.close()
+
+    data = bytearray(out.getvalue())
+    root_offset = root_extent * 2048
+    # The identifier is 33 bytes into a directory record.
+    foo = data.index(b'FOO.;1', root_offset, root_offset + 2048) - 33
+    fop = data.index(b'FOP.;1', root_offset, root_offset + 2048) - 33
+    # Point it at the same extent; the length is the same already.
+    data[fop + 2:fop + 10] = data[foo + 2:foo + 10]
+    data[fop + 25] = 1 << pycdlib.dr.DirectoryRecord.FILE_FLAG_ASSOCIATED_FILE_BIT
+    data[fop + 33:fop + 39] = b'FOO.;1'
+    isofile.write_bytes(bytes(data))
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open(str(isofile))
+    assert(_foo_records(iso2) == [True, False])
+    record = iso2.get_record(iso_path='/FOO.;1')
+    assert([bool(rec.is_associated_file()) for rec, is_pvd in record.inode.linked_records] == [False, True])
+    iso2.close()
+
+    with pycdlib.InPlaceEditor(str(isofile)) as editor:
+        editor.rm_file(iso_path='/FOO.;1')
+
+    iso3 = pycdlib.PyCdlib()
+    iso3.open(str(isofile))
+    assert([c.file_identifier() for c in iso3.list_children(iso_path='/')] == [b'.', b'..', b'BAR.;1'])
+    assert(len(iso3.inodes) == 1)
+    iso3.close()
+
 def test_new_duplicate_deep_dir():
     # Create a new ISO.
     iso = pycdlib.PyCdlib()

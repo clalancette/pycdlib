@@ -587,6 +587,12 @@ def _find_dr_record_by_name(vd, path, encoding):
             else:
                 hi = mid
         index = lo
+        # An Associated File has the same name as the file it goes with, and
+        # its record comes first (ECMA-119, 9.3).  A path always means the
+        # file itself, so it never finds an Associated File (ECMA-119, 13.2
+        # says they do not have to be made available).
+        while index != len(thelist) and thelist[index].file_ident == currpath and thelist[index].is_associated_file():
+            index += 1
         if index != len(thelist) and thelist[index].file_ident == currpath:
             child = thelist[index]
 
@@ -879,10 +885,15 @@ class PyCdlib:
             # The bisect leaves index == len(thelist) when currpath sorts after
             # every entry, so the bounds check has to happen before the
             # subscript (compare _find_dr_record_by_name, which does the same).
-            if index != len(thelist):
+            # As in _find_dr_record_by_name, a path never finds an Associated
+            # File, so step over any that have this name.
+            while child is None and index != len(thelist):
                 tmpchild = thelist[index]
-                if tmpchild.rock_ridge is not None and tmpchild.rock_ridge.name() == currpath:
-                    child = thelist[index]
+                if tmpchild.rock_ridge is None or tmpchild.rock_ridge.name() != currpath:
+                    break
+                if not tmpchild.is_associated_file():
+                    child = tmpchild
+                index += 1
 
             if child is None:
                 # We failed to find this component of the path, so break out of
@@ -3940,6 +3951,18 @@ class PyCdlib:
 
         num_bytes_to_remove = 0
 
+        # An Associated File only means something next to the file that it
+        # goes with, and no path finds it, so it goes when that file does.
+        # Its records have the same name and come right before this one
+        # (ECMA-119, 9.3).
+        if rec.parent is not None and not rec.is_associated_file():
+            siblings = rec.parent.children
+            first = rec.index_in_parent
+            while siblings[first - 1].file_ident == rec.file_ident and siblings[first - 1].is_associated_file():
+                first -= 1
+            while siblings[first] is not rec:
+                num_bytes_to_remove += self._rm_dr_link(siblings[first])
+
         done = False
         while not done:
             num_bytes_to_remove += self._remove_child_from_dr(rec,
@@ -4239,8 +4262,7 @@ class PyCdlib:
         num_bytes_to_remove = 0
 
         if child.inode is None:
-            num_bytes_to_remove += self._remove_child_from_dr(child,
-                                                              child.index_in_parent)
+            num_bytes_to_remove += self._rm_dr_link(child)
         else:
             self._check_inode_against_eltorito(child.inode)
             while child.inode.linked_records:
