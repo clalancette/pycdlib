@@ -29,7 +29,7 @@ from pycdlib import utils
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from typing import Dict, List, Optional, Tuple, Type, Union  # noqa: F401
+    from typing import Dict, List, Optional, Tuple, Union  # noqa: F401
     # NOTE: this import has to be here to avoid circular deps
     from pycdlib import inode  # noqa: F401
 
@@ -3936,7 +3936,7 @@ class UDFFileEntry:
 
         self.fi_descs[new_fi_desc.fi] = new_fi_desc
 
-        num_bytes_to_add = UDFFileIdentifierDescriptor.length(len(new_fi_desc.fi))
+        num_bytes_to_add = new_fi_desc.length()
 
         old_num_extents = 0
         # If info_len is 0, then this is a brand-new File Entry, and thus the
@@ -3981,8 +3981,9 @@ class UDFFileEntry:
             self.file_link_count -= 1
 
         old_num_extents = utils.ceiling_div(self.info_len, logical_block_size)
-        self.info_len -= UDFFileIdentifierDescriptor.length(len(this_desc.fi))
+        self.info_len -= this_desc.length()
         new_num_extents = utils.ceiling_div(self.info_len, logical_block_size)
+        self.log_block_recorded = new_num_extents
         self.alloc_descs[0].extent_length = self.info_len
 
         del self.fi_descs[name]
@@ -4261,23 +4262,21 @@ class UDFFileIdentifierDescriptor:
         self.parent = None  # type: Optional[UDFFileEntry]
         self.new_extent_loc = -1
 
-    @classmethod
-    def length(cls, namelen):
-        # type: (Type[UDFFileIdentifierDescriptor], int) -> int
+    def length(self):
+        # type: () -> int
         """
-        A class method to calculate the size this UDFFileIdentifierDescriptor
-        would take up.
+        Calculate the size that this UDF File Identifier Descriptor takes up
+        when it is recorded, including any Implementation Use that it has
+        and the padding at the end.
 
-        Args:
-            cls: The class to use (always UDFFileIdentifierDescriptor).
-            namelen: The length of the name.
         Returns:
-            The length that the UDFFileIdentifierDescriptor would take up.
+            The length of this UDF File Identifier Descriptor in bytes.
         """
-        if namelen > 0:
-            namelen += 1
-        to_add = cls._FMT_SIZE + namelen
-        return to_add + UDFFileIdentifierDescriptor.pad(to_add)
+        if not self._initialized:
+            raise pycdlibexception.PyCdlibInternalError('UDF File Identifier Descriptor not initialized')
+
+        unpadded = self._FMT_SIZE + self.len_impl_use + self.len_fi
+        return unpadded + UDFFileIdentifierDescriptor.pad(unpadded)
 
     @staticmethod
     def pad(val):

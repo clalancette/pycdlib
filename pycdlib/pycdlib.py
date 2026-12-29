@@ -1728,7 +1728,7 @@ class PyCdlib:
                         udf_file_entries.append((d.file_entry, d))
                     else:
                         udf_file_assign_list.append((d.file_entry, d))
-                offset += udfmod.UDFFileIdentifierDescriptor.length(len(d.fi))
+                offset += d.length()
 
             if offset > self.logical_block_size:
                 current_extent += 1

@@ -2279,6 +2279,35 @@ def test_file_ident_extent_location_not_initialized():
         fi.extent_location()
     assert(str(excinfo.value) == 'UDF File Identifier not initialized')
 
+def test_file_ident_length_not_initialized():
+    fi = pycdlib.udf.UDFFileIdentifierDescriptor()
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInternalError) as excinfo:
+        fi.length()
+    assert(str(excinfo.value) == 'UDF File Identifier Descriptor not initialized')
+
+def test_file_ident_length():
+    # The fixed fields take up 38 bytes, a name has one byte in front of it
+    # for the encoding, and the whole thing is padded out to 4 bytes.
+    fi = pycdlib.udf.UDFFileIdentifierDescriptor()
+    fi.new(False, False, b'foo', None)
+    assert(fi.length() == 44)
+    assert(len(fi.record()) == 44)
+
+def test_file_ident_length_parent():
+    # A parent has no name at all.
+    fi = pycdlib.udf.UDFFileIdentifierDescriptor()
+    fi.new(True, True, b'', None)
+    assert(fi.length() == 40)
+    assert(len(fi.record()) == 40)
+
+def test_file_ident_length_impl_use():
+    fi = pycdlib.udf.UDFFileIdentifierDescriptor()
+    fi.new(False, False, b'foo', None)
+    fi.impl_use = b'\x00' * 5
+    fi.len_impl_use = 5
+    assert(fi.length() == 48)
+    assert(len(fi.record()) == 48)
+
 def test_file_ident_new_initialized_twice():
     fi = pycdlib.udf.UDFFileIdentifierDescriptor()
     fi.new(False, False, b'foo', None)
