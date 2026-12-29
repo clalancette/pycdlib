@@ -2982,6 +2982,39 @@ def test_parse_udf_vol_descs_no_pvd():
         pycdlib.udf.parse_udf_vol_descs(_udf_descriptor_with_tag(8) + b'\x00'*2048, 0, 512)
     assert(str(excinfo.value) == 'At least one UDF Primary Volume Descriptor required')
 
+def test_parse_udf_vol_descs_unrecorded_sector():
+    # An unrecorded (all-zero) sector ends the sequence just like a
+    # Terminating Descriptor does (ECMA-167, Part 3, 8.4.2).
+    pvd = pycdlib.udf.UDFPrimaryVolumeDescriptor()
+    pvd.new('ident')
+
+    descs = pycdlib.udf.parse_udf_vol_descs(pvd.record().ljust(512, b'\x00') + b'\x00'*512, 0, 512)
+    assert(len(descs.pvds) == 1)
+    assert(not descs.terminator.initialized)
+    assert(not descs.desc_pointer.initialized)
+
+def test_parse_udf_vol_descs_tag_ident_zero():
+    # A tag that is otherwise valid but has an identifier of 0 is not an
+    # unrecorded sector, so it is rejected like any other unknown identifier.
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
+        pycdlib.udf.parse_udf_vol_descs(_udf_descriptor_with_tag(0) + b'\x00'*2048, 0, 512)
+    assert(str(excinfo.value) == 'UDF Tag identifier not 0')
+
+def test_descriptor_sequence_assign_desc_extents_pointer_last():
+    seq = pycdlib.udf.UDFDescriptorSequence()
+    pvd = pycdlib.udf.UDFPrimaryVolumeDescriptor()
+    pvd.new('ident')
+    seq.pvds.append(pvd)
+    impl_use = pycdlib.udf.UDFImplementationUseVolumeDescriptor()
+    impl_use.new('ident')
+    seq.impl_use.append(impl_use)
+    seq.desc_pointer.new()
+
+    seq.assign_desc_extents(32)
+    assert(pvd.extent_location() == 32)
+    assert(impl_use.extent_location() == 33)
+    assert(seq.desc_pointer.extent_location() == 34)
+
 def test_parse_udf_vol_descs_two_pvds_with_desc_num_zero():
     pvd1 = pycdlib.udf.UDFPrimaryVolumeDescriptor()
     pvd1.new('ident')
