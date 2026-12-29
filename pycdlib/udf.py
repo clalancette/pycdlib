@@ -5513,13 +5513,16 @@ def parse_udf_vol_descs(vd_data, extent, logical_block_size):
     # and since some of the entries may be missing, we parse the Descriptor
     # Tag (the first 16 bytes) to find out what kind of descriptor it is,
     # then construct the correct type based on that.  We keep going until we
-    # see a Terminating Descriptor.
+    # see a Terminating Descriptor, a Volume Descriptor Pointer, an unrecorded
+    # sector, or the end of the extent.
 
     descs = UDFDescriptorSequence()
     offset = 0
     current_extent = extent
     done = False
-    while not done:
+    # ECMA-167, Part 3, 8.4.2 says that the end of the extent ends the
+    # sequence, even if nothing else did before that.
+    while not done and offset < len(vd_data):
         tag_data = vd_data[offset:offset + UDFTag._FMT_SIZE]
         if len(tag_data) == UDFTag._FMT_SIZE and not any(tag_data):
             # ECMA-167, Part 3, 8.4.2 says that an unrecorded logical sector

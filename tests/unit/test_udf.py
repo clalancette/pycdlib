@@ -2982,16 +2982,63 @@ def test_parse_udf_vol_descs_no_pvd():
         pycdlib.udf.parse_udf_vol_descs(_udf_descriptor_with_tag(8) + b'\x00'*2048, 0, 512)
     assert(str(excinfo.value) == 'At least one UDF Primary Volume Descriptor required')
 
+def _udf_required_descriptors():
+    # Build the descriptors that a usable sequence has to have, one per
+    # 512-byte block, with nothing to end the sequence.
+    pvd = pycdlib.udf.UDFPrimaryVolumeDescriptor()
+    pvd.new('ident')
+    data = pvd.record().ljust(512, b'\x00')
+
+    part = pycdlib.udf.UDFPartitionVolumeDescriptor()
+    part.new(2)
+    data += part.record().ljust(512, b'\x00')
+
+    lvd = pycdlib.udf.UDFLogicalVolumeDescriptor()
+    lvd.new('ident')
+    lvd.add_partition_map(1)
+    data += lvd.record().ljust(512, b'\x00')
+
+    return data
+
 def test_parse_udf_vol_descs_unrecorded_sector():
     # An unrecorded (all-zero) sector ends the sequence just like a
-    # Terminating Descriptor does (ECMA-167, Part 3, 8.4.2).
+    # Terminating Descriptor does (ECMA-167, Part 3, 8.4.2).  The tag
+    # after it is never looked at.
+    data = _udf_required_descriptors() + b'\x00'*512 + _udf_descriptor_with_tag(99)
+    descs = pycdlib.udf.parse_udf_vol_descs(data, 0, 512)
+    assert(len(descs.pvds) == 1)
+    assert(len(descs.partitions) == 1)
+    assert(len(descs.logical_volumes) == 1)
+    assert(not descs.terminator.initialized)
+    assert(not descs.desc_pointer.initialized)
+
+def test_parse_udf_vol_descs_end_of_extent():
+    # The end of the extent ends the sequence too.
+    descs = pycdlib.udf.parse_udf_vol_descs(_udf_required_descriptors(), 0, 512)
+    assert(len(descs.pvds) == 1)
+    assert(len(descs.partitions) == 1)
+    assert(len(descs.logical_volumes) == 1)
+    assert(not descs.terminator.initialized)
+    assert(not descs.desc_pointer.initialized)
+
+def test_parse_udf_vol_descs_truncated_tag():
+    # Fewer bytes than a tag takes is not the end of an extent, it is a
+    # truncated ISO.
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
+        pycdlib.udf.parse_udf_vol_descs(_udf_required_descriptors() + b'\x00'*8, 0, 512)
+    assert(str(excinfo.value) == 'Not enough bytes for UDF Descriptor Tag')
+
+def test_parse_udf_vol_descs_only_pvd():
+    # A sequence does not have to have a Partition Descriptor or a Logical
+    # Volume Descriptor to be parsed; it is up to the caller to insist on
+    # them for the sequence that it is going to use.
     pvd = pycdlib.udf.UDFPrimaryVolumeDescriptor()
     pvd.new('ident')
 
-    descs = pycdlib.udf.parse_udf_vol_descs(pvd.record().ljust(512, b'\x00') + b'\x00'*512, 0, 512)
+    descs = pycdlib.udf.parse_udf_vol_descs(pvd.record().ljust(512, b'\x00'), 0, 512)
     assert(len(descs.pvds) == 1)
-    assert(not descs.terminator.initialized)
-    assert(not descs.desc_pointer.initialized)
+    assert(len(descs.partitions) == 0)
+    assert(len(descs.logical_volumes) == 0)
 
 def test_parse_udf_vol_descs_tag_ident_zero():
     # A tag that is otherwise valid but has an identifier of 0 is not an
