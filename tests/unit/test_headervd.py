@@ -73,6 +73,16 @@ def test_pvd_new_svd_invalid_version():
         svd.new(0, b'', b'', 0, 0, 2048, b'', b'', b'', b'', b'', b'', b'', 0.0, b'', False, 3, b'')
     assert(str(excinfo.value) == 'Only version 1 and version 2 supported for a Supplementary Volume Descriptor')
 
+@pytest.mark.parametrize('log_block_size', [999, 4096, 0, -1])
+def test_pvd_new_invalid_log_block_size(log_block_size):
+    # PyCdlib.new() checks this before it gets here, so this is the only
+    # test that reaches the check in the Volume Descriptor itself.
+    pvd = pycdlib.headervd.PrimaryOrSupplementaryVD(1)
+
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        pvd.new(0, b'', b'', 0, 0, log_block_size, b'', b'', b'', b'', b'', b'', b'', 0.0, b'', False, 1, b'')
+    assert(str(excinfo.value) == 'Invalid logical block size (must be 512, 1024, or 2048)')
+
 def test_pvd_copy_initialized_twice():
     svd = pycdlib.headervd.PrimaryOrSupplementaryVD(2)
     svd.new(0, b'', b'', 0, 0, 2048, b'', b'', b'', b'', b'', b'', b'', 0.0, b'', False, 2, b'')
