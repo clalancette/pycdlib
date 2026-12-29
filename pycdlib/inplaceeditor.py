@@ -245,13 +245,6 @@ def _rewrite_udf_dir(iso, parent, old_length):
         parts.append(rec)
         length += len(rec)
 
-    # Use the real length of what was written, not what the File Entry
-    # worked out, which does not account for any Implementation Use in a
-    # descriptor that was parsed.
-    parent.info_len = length
-    parent.alloc_descs[0].extent_length = length
-    parent.log_block_recorded = utils.ceiling_div(length, lbs)
-
     old_end = utils.ceiling_div(old_length, lbs) * lbs
     parts.append(b'\x00' * (old_end - length))
 

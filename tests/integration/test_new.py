@@ -3600,6 +3600,172 @@ def test_new_in_place_editor_rm_file_udf_zero_byte(tmpdir):
     assert([c.file_identifier() for c in iso2.list_children(iso_path='/')] == [b'.', b'..', b'E1.;1'])
     iso2.close()
 
+def _udf_iso_with_fid_impl_use(tmpdir, names, impl_use_name):
+    # A UDF File Identifier Descriptor can carry Implementation Use bytes
+    # between its fixed fields and the name.  pycdlib never writes any, so
+    # write out an ISO and then add some to the descriptor of one file,
+    # which moves all of the descriptors after it.
+    iso_path = str(tmpdir.join('test.iso'))
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    for index, name in enumerate(names):
+        iso.add_fp(io.BytesIO(name.encode()), len(name), '/F%03d.;1' % (index),
+                   udf_path='/' + name)
+    with open(iso_path, 'wb') as f:
+        iso.write_fp(f)
+    iso.close()
+
+    iso = pycdlib.PyCdlib()
+    iso.open(iso_path)
+    root = iso.udf_root
+    fi_desc = root.fi_descs[impl_use_name.encode()]
+    fi_desc.impl_use = b'*pycdlib test'.ljust(32, b'\x00')
+    fi_desc.len_impl_use = 32
+    fi_desc.desc_tag.desc_crc_length = -1
+    dir_data = b''.join(fi.record() for fi in root.fi_descs.values())
+    root.info_len = len(dir_data)
+    root.alloc_descs[0].extent_length = len(dir_data)
+    root.log_block_recorded = (len(dir_data) + 2047) // 2048
+    root_rec = root.record()
+    root_extent = root.extent_location()
+    dir_extent = iso.udf_main_descs.partitions[0].part_start_location + root.alloc_descs[0].log_block_num
+    iso.close()
+
+    with open(iso_path, 'r+b') as f:
+        f.seek(dir_extent * 2048)
+        f.write(dir_data)
+        f.seek(root_extent * 2048)
+        f.write(root_rec)
+
+    return iso_path
+
+def _check_udf_root_dir(iso, names):
+    # Check that the root UDF directory has exactly the given names, and
+    # that the length it claims is the length of its descriptors.
+    root = iso.udf_root
+    assert(_udf_names(iso) == [name.encode() for name in names])
+    assert(root.info_len == sum(len(fi.record()) for fi in root.fi_descs.values()))
+    assert(root.alloc_descs[0].extent_length == root.info_len)
+    assert(root.log_block_recorded == (root.info_len + 2047) // 2048)
+    for name in names:
+        buf = io.BytesIO()
+        iso.get_file_from_iso_fp(buf, udf_path='/' + name)
+        assert(buf.getvalue() == name.encode())
+
+@pytest.mark.parametrize('removed', ['a', 'b', 'c'])
+def test_new_udf_rm_file_fid_impl_use(tmpdir, removed):
+    # The length of the directory has to go down by the full length of
+    # the descriptor that is removed, Implementation Use included.
+    iso_path = _udf_iso_with_fid_impl_use(tmpdir, ['a', 'b', 'c'], 'b')
+    left = [name for name in ('a', 'b', 'c') if name != removed]
+
+    iso = pycdlib.PyCdlib()
+    iso.open(iso_path)
+    assert(iso.udf_root.fi_descs[b'b'].len_impl_use == 32)
+    _check_udf_root_dir(iso, ['a', 'b', 'c'])
+    iso.rm_file(udf_path='/' + removed)
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(out)
+    _check_udf_root_dir(iso2, left)
+    if removed != 'b':
+        assert(iso2.udf_root.fi_descs[b'b'].impl_use == b'*pycdlib test'.ljust(32, b'\x00'))
+    iso2.close()
+
+@pytest.mark.parametrize('removed', ['a', 'b', 'c'])
+def test_new_in_place_editor_rm_file_udf_fid_impl_use(tmpdir, removed):
+    iso_path = _udf_iso_with_fid_impl_use(tmpdir, ['a', 'b', 'c'], 'b')
+    left = [name for name in ('a', 'b', 'c') if name != removed]
+
+    with pycdlib.InPlaceEditor(iso_path) as ed:
+        ed.rm_file(udf_path='/' + removed)
+
+    iso = pycdlib.PyCdlib()
+    iso.open(iso_path)
+    _check_udf_root_dir(iso, left)
+    iso.close()
+
+def test_new_udf_add_file_fid_impl_use(tmpdir):
+    iso_path = _udf_iso_with_fid_impl_use(tmpdir, ['a', 'b', 'c'], 'b')
+
+    iso = pycdlib.PyCdlib()
+    iso.open(iso_path)
+    iso.add_fp(io.BytesIO(b'd'), 1, '/D.;1', udf_path='/d')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(out)
+    _check_udf_root_dir(iso2, ['a', 'b', 'c', 'd'])
+    iso2.close()
+
+def test_new_udf_fid_impl_use_tag_locations(tmpdir):
+    # The tag of a UDF File Identifier Descriptor records the block that
+    # the descriptor starts in.  With a directory that takes up more than
+    # one block, working that out depends on the real length of every
+    # descriptor before it, so put Implementation Use in the first one.
+    names = ['file-with-a-long-name-%03d' % (i) for i in range(60)]
+    iso_path = _udf_iso_with_fid_impl_use(tmpdir, names, names[0])
+
+    iso = pycdlib.PyCdlib()
+    iso.open(iso_path)
+    iso.add_fp(io.BytesIO(b'zz'), 2, '/ZZ.;1', udf_path='/zz')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    root = iso.udf_root
+    dir_block = root.alloc_descs[0].log_block_num
+    dir_offset = (iso.udf_main_descs.partitions[0].part_start_location + dir_block) * 2048
+    info_len = root.info_len
+    iso.close()
+    assert(info_len > 2048)
+
+    # Walk the descriptors as they were written.
+    data = out.getvalue()[dir_offset:dir_offset + info_len]
+    offset = 0
+    count = 0
+    while offset < len(data):
+        (tag_location,) = struct.unpack_from('<L', data, offset + 12)
+        assert(tag_location == dir_block + offset // 2048)
+        (len_fi,) = struct.unpack_from('<B', data, offset + 19)
+        (len_impl_use,) = struct.unpack_from('<H', data, offset + 36)
+        offset += (38 + len_impl_use + len_fi + 3) // 4 * 4
+        count += 1
+    # The parent, the 60 files, and the one that was added.
+    assert(count == 62)
+
+def test_new_udf_rm_file_updates_blocks_recorded(tmpdir):
+    # Removing enough files from a UDF directory that it takes up fewer
+    # blocks has to be reflected in the directory's File Entry.
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    for i in range(60):
+        iso.add_fp(io.BytesIO(b'x%03d' % (i)), 4, '/F%03d.;1' % (i),
+                   udf_path='/file-with-a-long-name-%03d' % (i))
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(out)
+    assert(iso2.udf_root.log_block_recorded == 2)
+    for i in range(0, 60, 2):
+        iso2.rm_file(udf_path='/file-with-a-long-name-%03d' % (i))
+    assert(iso2.udf_root.log_block_recorded == 1)
+    out2 = io.BytesIO()
+    iso2.write_fp(out2)
+    iso2.close()
+
+    iso3 = pycdlib.PyCdlib()
+    iso3.open_fp(out2)
+    assert(iso3.udf_root.log_block_recorded == 1)
+    assert(iso3.udf_root.info_len < 2048)
+    assert(len(_udf_names(iso3)) == 30)
+    iso3.close()
+
 def test_new_in_place_editor_rm_file_udf_rejects_multi_extent_directory(tmpdir):
     # A UDF directory whose entries are spread over more than one extent
     # cannot be rewritten in place.  pycdlib never writes one, so give the
