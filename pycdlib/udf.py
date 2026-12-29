@@ -5467,10 +5467,6 @@ class UDFDescriptorSequence:
             pvd.set_extent_location(current_extent)
             current_extent += 1
 
-        if self.desc_pointer.initialized:
-            self.desc_pointer.set_extent_location(current_extent)
-            current_extent += 1
-
         for impl_use in self.impl_use:
             impl_use.set_extent_location(current_extent)
             current_extent += 1
@@ -5485,6 +5481,14 @@ class UDFDescriptorSequence:
 
         for unallocated_space in self.unallocated_space:
             unallocated_space.set_extent_location(current_extent)
+            current_extent += 1
+
+        # A Volume Descriptor Pointer ends the descriptors in this extent
+        # (ECMA-167, Part 3, 8.4.2), just like a Terminating Descriptor does,
+        # so it has to come after all of the other descriptors.  Parsing stops
+        # at whichever of the two it sees first, so at most one is initialized.
+        if self.desc_pointer.initialized:
+            self.desc_pointer.set_extent_location(current_extent)
             current_extent += 1
 
         if self.terminator.initialized:
@@ -5516,6 +5520,13 @@ def parse_udf_vol_descs(vd_data, extent, logical_block_size):
     current_extent = extent
     done = False
     while not done:
+        tag_data = vd_data[offset:offset + UDFTag._FMT_SIZE]
+        if len(tag_data) == UDFTag._FMT_SIZE and not any(tag_data):
+            # ECMA-167, Part 3, 8.4.2 says that an unrecorded logical sector
+            # ends the sequence.  That has to be checked before parsing the
+            # tag, since an all-zero tag is not a valid one.
+            break
+
         desc_tag = UDFTag()
         desc_tag.parse(vd_data[offset:], current_extent)
         if desc_tag.tag_ident == 1:
@@ -5548,9 +5559,6 @@ def parse_udf_vol_descs(vd_data, extent, logical_block_size):
             descs.append_to_list('unallocated_space', unallocated_space)
         elif desc_tag.tag_ident == 8:
             descs.terminator.parse(current_extent, desc_tag)
-            done = True
-        elif desc_tag.tag_ident == 0:
-            # This would be an unrecorded sector, so we are done.
             done = True
         else:
             raise pycdlibexception.PyCdlibInvalidISO('UDF Tag identifier not %d' % (desc_tag.tag_ident))

@@ -10757,6 +10757,88 @@ def test_new_udf_volume_descriptor_pointer_round_trip():
     assert(buf.getvalue() == b'a')
     iso3.close()
 
+def test_new_udf_volume_descriptor_pointer_modify_round_trip():
+    # Modifying an ISO reassigns the extents of the descriptors.  The
+    # Volume Descriptor Pointer ends the sequence, so it has to stay behind
+    # all of the other descriptors or they are lost on the next open.
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_fp(io.BytesIO(b'a'), 1, '/A.;1', udf_path='/a')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    term_extent = iso.udf_main_descs.terminator.extent_location()
+    iso.close()
+
+    data = bytearray(out.getvalue())
+    vdp = pycdlib.udf.UDFVolumeDescriptorPointer()
+    vdp.new()
+    vdp.set_extent_location(term_extent)
+    rec = vdp.record()
+    data[term_extent * 2048:term_extent * 2048 + len(rec)] = rec
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(io.BytesIO(bytes(data)))
+    iso2.add_fp(io.BytesIO(b'b'), 1, '/B.;1', udf_path='/b')
+    out2 = io.BytesIO()
+    iso2.write_fp(out2)
+    iso2.close()
+
+    iso3 = pycdlib.PyCdlib()
+    iso3.open_fp(out2)
+    main = iso3.udf_main_descs
+    assert(main.desc_pointer.initialized)
+    assert(not main.terminator.initialized)
+    assert(len(main.pvds) == 1)
+    assert(len(main.impl_use) == 1)
+    assert(len(main.partitions) == 1)
+    assert(len(main.logical_volumes) == 1)
+    assert(len(main.unallocated_space) == 1)
+    others = main.pvds + main.impl_use + main.partitions + main.logical_volumes + main.unallocated_space
+    assert(main.desc_pointer.extent_location() > max(d.extent_location() for d in others))
+    for path, contents in (('/a', b'a'), ('/b', b'b')):
+        buf = io.BytesIO()
+        iso3.get_file_from_iso_fp(buf, udf_path=path)
+        assert(buf.getvalue() == contents)
+    iso3.close()
+
+def test_new_udf_unrecorded_sector_ends_descriptor_sequence():
+    # ECMA-167, Part 3, 8.4.2 allows a descriptor sequence to end with an
+    # unrecorded sector in place of a Terminating Descriptor.  Zero out both
+    # terminators and check that the ISO still opens and round trips.
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_fp(io.BytesIO(b'a'), 1, '/A.;1', udf_path='/a')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    term_extents = (iso.udf_main_descs.terminator.extent_location(),
+                    iso.udf_reserve_descs.terminator.extent_location())
+    iso.close()
+
+    data = bytearray(out.getvalue())
+    for extent in term_extents:
+        data[extent * 2048:(extent + 1) * 2048] = b'\x00' * 2048
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(io.BytesIO(bytes(data)))
+    for descs in (iso2.udf_main_descs, iso2.udf_reserve_descs):
+        assert(not descs.terminator.initialized)
+        assert(not descs.desc_pointer.initialized)
+        assert(len(descs.partitions) == 1)
+        assert(len(descs.logical_volumes) == 1)
+    iso2.add_fp(io.BytesIO(b'b'), 1, '/B.;1', udf_path='/b')
+    out2 = io.BytesIO()
+    iso2.write_fp(out2)
+    iso2.close()
+
+    iso3 = pycdlib.PyCdlib()
+    iso3.open_fp(out2)
+    assert(not iso3.udf_main_descs.terminator.initialized)
+    for path, contents in (('/a', b'a'), ('/b', b'b')):
+        buf = io.BytesIO()
+        iso3.get_file_from_iso_fp(buf, udf_path=path)
+        assert(buf.getvalue() == contents)
+    iso3.close()
+
 def _three_anchor_udf_iso():
     # Build a UDF ISO carrying the optional middle anchor at N-256 (ECMA-167
     # Part 3 8.4.2.1), which pycdlib never generates itself.  The ISO is tiny
