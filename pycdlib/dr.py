@@ -811,8 +811,13 @@ class DirectoryRecord:
         # see if the child to be added is a duplicate with the entry that
         # bisect_left returned.
         index = bisect.bisect_left(self.children, child)
+        # An Associated File has the same name as the file it goes with, so
+        # it is never a duplicate.  ECMA-119, 9.3 says that its record comes
+        # before the record of that file, so step over any that are here.
+        while index != len(self.children) and self.children[index].file_ident == child.file_ident and self.children[index].is_associated_file():
+            index += 1
         if index != len(self.children) and self.children[index].file_ident == child.file_ident:
-            if not self.children[index].is_associated_file() and not child.is_associated_file():
+            if not child.is_associated_file():
                 if not (self.rock_ridge is not None and self.file_identifier() == b'RR_MOVED'):
                     if not allow_duplicate:
                         raise pycdlibexception.PyCdlibInvalidInput('Failed adding duplicate name to parent')

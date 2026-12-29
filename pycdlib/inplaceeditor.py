@@ -287,12 +287,17 @@ def _do_rm_file(iso, iso_path=None, rr_path=None, joliet_path=None,
     # inode.linked_records, drops the inode when no more references
     # remain, walks data_continuation chains for multi-extent files).
     if child.inode is None:
-        iso._remove_child_from_dr(child, child.index_in_parent)  # pylint: disable=protected-access
+        iso._rm_dr_link(child)  # pylint: disable=protected-access
         if id(child.parent) not in seen_parents:
             seen_parents.add(id(child.parent))
             affected_parents.append(child.parent)
     else:
         for rec in linked_records:
+            # Removing a file takes its Associated File with it.  If the
+            # two share their data, the Associated File is on this list as
+            # well, and it may be gone by the time it comes up.
+            if all(link is not rec for link, _is_pvd in child.inode.linked_records):
+                continue
             iso._rm_dr_link(rec)  # pylint: disable=protected-access
 
     # Commit the change to disk.  Rewrite each affected parent's
