@@ -818,7 +818,15 @@ class DirectoryRecord:
             index += 1
         if index != len(self.children) and self.children[index].file_ident == child.file_ident:
             if not child.is_associated_file():
-                if not (self.rock_ridge is not None and self.file_identifier() == b'RR_MOVED'):
+                # Directories relocated to RR_MOVED from different parents
+                # can end up with the same name there.  pycdlib renames a
+                # directory that it relocates, but tolerate ISOs that did
+                # not; check_overflow is only False while parsing.  Anything
+                # else under RR_MOVED follows the usual rules.
+                in_rr_moved = self.rock_ridge is not None and self.file_identifier() == b'RR_MOVED'
+                both_dirs = child.is_dir() and self.children[index].is_dir()
+                relocated_dup = not check_overflow and in_rr_moved and both_dirs
+                if not relocated_dup:
                     if not allow_duplicate:
                         raise pycdlibexception.PyCdlibInvalidInput('Failed adding duplicate name to parent')
 
@@ -894,9 +902,6 @@ class DirectoryRecord:
         Returns:
             True if the name is already in use, False otherwise.
         """
-        if self.rock_ridge is not None and self.file_identifier() == b'RR_MOVED':
-            return False
-
         # The children are sorted by _sort_key, which for a real name is the
         # file identifier prefixed by 0xff; see __lt__.
         key = b'\xff' + file_ident
