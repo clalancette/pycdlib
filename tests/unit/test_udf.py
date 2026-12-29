@@ -2952,6 +2952,81 @@ def test_extended_file_entry_new_default_creation_time():
     assert(ef.desc_tag.tag_ident == 266)
     assert(ef.creation_time is not None)
 
+def test_extended_file_entry_set_data_length_keeps_stream_length():
+    # The Object Size also counts the named streams of a file, which
+    # pycdlib leaves alone, so whatever they add up to has to stay.
+    ef = pycdlib.udf.UDFExtendedFileEntry()
+    ef.new(5000, 'file', None, 2048)
+    assert(ef.obj_size == 5000)
+    ef.obj_size = 5300
+
+    ef.set_data_length(100)
+    assert(ef.info_len == 100)
+    assert(ef.obj_size == 400)
+    assert(ef.log_block_recorded == 1)
+
+    ef.set_data_length(4096)
+    assert(ef.obj_size == 4396)
+    assert(ef.log_block_recorded == 2)
+
+def test_extended_file_entry_set_data_length_object_size_too_small():
+    # An Object Size that is less than the Information Length is not
+    # valid, and is not carried over.
+    ef = pycdlib.udf.UDFExtendedFileEntry()
+    ef.new(5000, 'file', None, 2048)
+    ef.obj_size = 0
+
+    ef.set_data_length(100)
+    assert(ef.info_len == 100)
+    assert(ef.obj_size == 100)
+
+def test_extended_file_entry_remove_file_ident_desc_object_size_too_small():
+    # Earlier versions of pycdlib wrote directories with an Object Size
+    # of 0.  Removing an entry from one of those must not take the Object
+    # Size below 0.
+    ef = pycdlib.udf.UDFExtendedFileEntry()
+    ef.new(0, 'dir', None, 2048)
+    for name in (b'foo', b'bar'):
+        fi = pycdlib.udf.UDFFileIdentifierDescriptor()
+        fi.new(False, False, name, ef)
+        ef.add_file_ident_desc(fi, 2048)
+    assert(ef.info_len == 88)
+    assert(ef.obj_size == 88)
+    ef.obj_size = 0
+
+    ef.remove_file_ident_desc_by_name(b'foo', 2048)
+    assert(ef.info_len == 44)
+    assert(ef.obj_size == 44)
+    assert(ef.log_block_recorded == 1)
+    assert(len(ef.record()) > 0)
+
+def test_file_entry_embedded_dir_file_ident_desc_extents():
+    # A directory that is embedded in its File Entry takes up no blocks of
+    # its own, and says so in the number of blocks recorded.  The number of
+    # extents that adding or removing an entry reports must not be worked
+    # out from that.
+    fe = pycdlib.udf.UDFFileEntry()
+    fe.new(0, 'dir', None, 2048)
+    fe.icb_tag.flags |= 3
+    inline_ad = pycdlib.udf.UDFInlineAD()
+    inline_ad.new(0, 0, 176)
+    fe.alloc_descs = [inline_ad]
+    fe.log_block_recorded = 0
+
+    parent = pycdlib.udf.UDFFileIdentifierDescriptor()
+    parent.new(True, True, b'', None)
+    assert(fe.add_file_ident_desc(parent, 2048) == 1)
+
+    fi = pycdlib.udf.UDFFileIdentifierDescriptor()
+    fi.new(False, False, b'foo', fe)
+    assert(fe.add_file_ident_desc(fi, 2048) == 0)
+    assert(fe.info_len == 84)
+    assert(fe.log_block_recorded == 0)
+
+    assert(fe.remove_file_ident_desc_by_name(b'foo', 2048) == 0)
+    assert(fe.info_len == 40)
+    assert(fe.log_block_recorded == 0)
+
 def test_extended_file_entry_inherits_runtime_interface():
     # Sanity: methods inherited from UDFFileEntry must work on EFE instances.
     tag = pycdlib.udf.UDFTag()
