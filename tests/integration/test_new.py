@@ -998,6 +998,33 @@ def test_new_rr_rmfile():
 
     iso.close()
 
+def test_new_rr_path_not_found_after_rm():
+    iso = pycdlib.PyCdlib()
+    iso.new(rock_ridge='1.09')
+    iso.add_fp(io.BytesIO(b'foo'), 3, '/FOO.;1', rr_name='foo')
+    iso.add_directory('/DIR1', rr_name='dir1')
+    iso.add_fp(io.BytesIO(b'bar'), 3, '/DIR1/BAR.;1', rr_name='bar')
+    assert(iso.get_record(rr_path='/foo').file_identifier() == b'FOO.;1')
+
+    # Once something is removed, its Rock Ridge path must stop finding it.
+    iso.rm_file(iso_path='/FOO.;1')
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso.get_record(rr_path='/foo')
+    assert(str(excinfo.value) == 'Could not find path')
+
+    iso.rm_file(iso_path='/DIR1/BAR.;1')
+    iso.rm_directory(iso_path='/DIR1')
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso.get_record(rr_path='/dir1')
+    assert(str(excinfo.value) == 'Could not find path')
+
+    # And the names can be used again.
+    iso.add_fp(io.BytesIO(b'new'), 3, '/FOO.;1', rr_name='foo')
+    buf = io.BytesIO()
+    iso.get_file_from_iso_fp(buf, rr_path='/foo')
+    assert(buf.getvalue() == b'new')
+    iso.close()
+
 def test_new_rr_rmdir():
     # Create a new ISO.
     iso = pycdlib.PyCdlib()
