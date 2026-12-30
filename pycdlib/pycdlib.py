@@ -2610,19 +2610,48 @@ class PyCdlib:
             if udf_file_entry is None:
                 continue
 
+            # A deleted File Identifier is left in its directory so that the
+            # rest of the directory does not have to be rewritten.  It does
+            # not name anything, and may have the same name as one that is
+            # not deleted (UDF 2.60, 2.3.4.2.1), so leave it out.  That
+            # moves the entries after it up, though, and a directory that is
+            # in more than one extent is not written back out as it was, so
+            # the deleted entries of one of those stay where they are.
+            leave_out_deleted = len(udf_file_entry.alloc_descs) == 1
+
             for desc in udf_file_entry.alloc_descs:
                 abs_file_ident_extent = part_start + desc.log_block_num
                 self._seek_to_extent(abs_file_ident_extent)
                 self._cdfp.seek(desc.offset, 1)
                 data = self._read_clamped(desc.extent_length, iso_file_length)
                 offset = 0
+                deleted_len = 0
                 while offset < len(data):
                     current_extent = (abs_file_ident_extent * self.logical_block_size + offset) // self.logical_block_size
 
                     file_ident, bytes_forward = udfmod.parse_file_ident(data[offset:],
                                                                         current_extent,
                                                                         part_start,
-                                                                        udf_file_entry)
+                                                                        udf_file_entry,
+                                                                        leave_out_deleted)
+
+                    if leave_out_deleted and file_ident.is_deleted() and not file_ident.is_parent():
+                        # The parent is always needed, deleted or not.
+                        udf_file_entry.forget_deleted_file_ident_desc(bytes_forward, desc,
+                                                                      self.logical_block_size)
+                        deleted_len += bytes_forward
+                        offset += bytes_forward
+                        continue
+
+                    if deleted_len > 0:
+                        # The File Identifiers are written out one after the
+                        # other, so this one moves up by the length of the
+                        # deleted ones before it, which may put it in an
+                        # earlier block.
+                        current_extent = (abs_file_ident_extent * self.logical_block_size + offset - deleted_len) // self.logical_block_size
+                        file_ident.set_extent_location(current_extent,
+                                                       current_extent - part_start)
+
                     offset += bytes_forward
 
                     if file_ident.is_parent():

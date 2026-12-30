@@ -4178,7 +4178,38 @@ class UDFFileEntry:
         if not self._initialized:
             raise pycdlibexception.PyCdlibInternalError('UDF File Entry not initialized')
 
+        # The File Identifiers are keyed by name.  Two with the same name are
+        # not allowed anyway (ECMA-167, Part 4, 8.6 and UDF 2.60, 2.3.4.6),
+        # and the second one would replace the first one here.
+        if file_ident.fi in self.fi_descs:
+            raise pycdlibexception.PyCdlibInvalidISO('More than one UDF File Identifier with the same name in a directory')
+
         self.fi_descs[file_ident.fi] = file_ident
+
+    def forget_deleted_file_ident_desc(self, length, alloc_desc, logical_block_size):
+        # type: (int, Union[UDFShortAD, UDFLongAD, UDFInlineAD], int) -> None
+        """
+        Stop accounting for a UDF File Identifier Descriptor that was parsed
+        out of this directory, but is marked as deleted.  It is not tracked,
+        so this directory gets shorter by the length of it, and it is gone
+        the next time that this directory is written out.
+
+        Args:
+            length: The length of the deleted UDF File Identifier Descriptor.
+            alloc_desc: The Allocation Descriptor of the extent it was read from.
+            logical_block_size: The logical block size to use.
+        Returns:
+            Nothing.
+        """
+        if not self._initialized:
+            raise pycdlibexception.PyCdlibInternalError('UDF File Entry not initialized')
+
+        if length > self.info_len:
+            raise pycdlibexception.PyCdlibInvalidISO('UDF directory is shorter than the File Identifiers in it')
+
+        self.info_len -= length
+        self.log_block_recorded = utils.ceiling_div(self.info_len, logical_block_size)
+        alloc_desc.extent_length -= length
 
     def is_dot(self):
         # type: () -> bool
@@ -4264,8 +4295,8 @@ class UDFFileIdentifierDescriptor:
         """
         return (4 * ((val + 3) // 4)) - val
 
-    def parse(self, data, extent, desc_tag, parent):
-        # type: (bytes, int, UDFTag, UDFFileEntry) -> int
+    def parse(self, data, extent, desc_tag, parent, leave_out_deleted):
+        # type: (bytes, int, UDFTag, UDFFileEntry, bool) -> int
         """
         Parse the passed in data into a UDF File Identifier Descriptor.
 
@@ -4274,6 +4305,9 @@ class UDFFileIdentifierDescriptor:
             extent: The extent that this descriptor currently lives at.
             desc_tag: A UDFTag object that represents the Descriptor Tag.
             parent: The UDF File Entry representing the parent.
+            leave_out_deleted: Whether the caller is going to leave this
+                descriptor out if it is marked as deleted, in which case
+                the name of a deleted one is not looked at.
         Returns:
             The number of bytes this descriptor consumed.
         """
@@ -4289,7 +4323,16 @@ class UDFFileIdentifierDescriptor:
         if len(data) < self._FMT_SIZE + self.len_impl_use + self.len_fi:
             raise pycdlibexception.PyCdlibInvalidISO('Not enough bytes for UDF File Identifier Descriptor')
 
-        if not self.file_characteristics & 0x8 and self.len_fi < 1:
+        # A deleted File Identifier does not name anything.  Its compression
+        # ID is 254 or 255 if whatever deleted it followed UDF 2.60,
+        # 2.3.4.2.1, which also says that such a name is to be considered
+        # empty, so there is no name to look at.  That only goes for one that
+        # the caller is leaving out; one that it keeps is treated like a
+        # File Identifier that is not deleted.
+        left_out = leave_out_deleted and self.file_characteristics & 0x4
+        named = not self.file_characteristics & 0x8 and not left_out
+
+        if named and self.len_fi < 1:
             # The File Identifier of a non-parent starts with a one-byte
             # compression ID, so it can never be empty.
             raise pycdlibexception.PyCdlibInvalidISO('UDF File Identifier Descriptor has an empty File Identifier')
@@ -4318,7 +4361,7 @@ class UDFFileIdentifierDescriptor:
         # an 8-bit or 16-bit encoded string; this corresponds to whether we
         # encode with 'latin-1' or with 'utf-16_be'.  We save that off because
         # we have to write the correct thing out when we record.
-        if not self.isparent:
+        if named:
             encoding = data[start]
             if encoding == 0x08:
                 self.encoding = 'latin-1'
@@ -4350,6 +4393,19 @@ class UDFFileIdentifierDescriptor:
         if not self._initialized:
             raise pycdlibexception.PyCdlibInternalError('UDF File Identifier Descriptor not initialized')
         return self.isdir
+
+    def is_deleted(self):
+        # type: () -> bool
+        """
+        Determine if this File Identifier is marked as deleted.  One that is
+        still takes up space in its directory, but does not name anything.
+
+        Returns:
+            True if this File Identifier is marked as deleted, False otherwise.
+        """
+        if not self._initialized:
+            raise pycdlibexception.PyCdlibInternalError('UDF File Identifier Descriptor not initialized')
+        return bool(self.file_characteristics & 0x4)
 
     def is_parent(self):
         # type: () -> bool
@@ -5717,8 +5773,9 @@ def parse_file_entry(icbdata, abs_file_entry_extent, icb_log_block_num, parent):
     return file_entry
 
 
-def parse_file_ident(data, current_extent, part_start, udf_file_entry):
-    # type: (bytes, int, int, UDFFileEntry) -> Tuple[UDFFileIdentifierDescriptor, int]
+def parse_file_ident(data, current_extent, part_start, udf_file_entry,
+                     leave_out_deleted):
+    # type: (bytes, int, int, UDFFileEntry, bool) -> Tuple[UDFFileIdentifierDescriptor, int]
     """
     An internal method to parse a single UDF File Identifier and return the
     corresponding object.
@@ -5729,6 +5786,8 @@ def parse_file_ident(data, current_extent, part_start, udf_file_entry):
         part_start: The start of the logical partition.
         udf_file_entry: The UDF File Entry that corresponds with this File
             Identifier.
+        leave_out_deleted: Whether the caller is going to leave this File
+            Identifier out if it is marked as deleted.
     Returns:
         A tuple where the first item is a UDFFileIdentifierDescriptor, and the
         second item is the number of bytes the descriptor consumed.
@@ -5738,6 +5797,7 @@ def parse_file_ident(data, current_extent, part_start, udf_file_entry):
     if desc_tag.tag_ident != 257:
         raise pycdlibexception.PyCdlibInvalidISO('UDF File Identifier Tag identifier not 257')
     file_ident = UDFFileIdentifierDescriptor()
-    bytes_forward = file_ident.parse(data, current_extent, desc_tag, udf_file_entry)
+    bytes_forward = file_ident.parse(data, current_extent, desc_tag,
+                                     udf_file_entry, leave_out_deleted)
 
     return file_ident, bytes_forward
