@@ -5871,7 +5871,7 @@ def check_udf_anchor_after_shrink(iso, filesize):
     internal_check_file(iso.pvd.root_dir_record.children[3], name=b'FOO.;1', dr_len=40, loc=269, datalen=4, hidden=False, multi_extent=False)
     internal_check_file_contents(iso, path='/FOO.;1', contents=b'foo\n', which='iso_path')
 
-    internal_check_udf_headers(iso, bea_extent=18, end_anchor_extent=270, part_length=14, unique_id=263, num_dirs=1, num_files=2)
+    internal_check_udf_headers(iso, bea_extent=18, end_anchor_extent=270, part_length=13, unique_id=263, num_dirs=1, num_files=2)
 
     internal_check_udf_file_entry(iso.udf_root, location=259, tag_location=2, num_links=1, info_len=128, num_blocks_recorded=1, num_fi_descs=3, file_type='dir', num_alloc_descs=1)
 

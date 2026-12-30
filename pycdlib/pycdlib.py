@@ -2090,6 +2090,18 @@ class PyCdlib:
             if self.enhanced_vd is not None:
                 self.enhanced_vd.space_size = new_space_size
 
+            # The UDF partition is everything from its start up to that
+            # anchor.  Its length is kept up as things are added and
+            # removed, but not everything that makes it shorter goes
+            # through there: the deleted File Identifiers that are left
+            # out when an ISO is opened, and the File Entries that only
+            # they pointed at, are just not laid out again.
+            part_length = current_extent - part_start
+            self.udf_main_descs.partitions[0].part_length = part_length
+            self.udf_reserve_descs.partitions[0].part_length = part_length
+            if self.udf_logical_volume_integrity is not None:
+                self.udf_logical_volume_integrity.size_tables[0] = part_length
+
         if current_extent > self.pvd.space_size:
             raise pycdlibexception.PyCdlibInternalError('Assigned an extent beyond the ISO (%d > %d)' % (current_extent, self.pvd.space_size))
 
