@@ -3521,7 +3521,12 @@ class PyCdlib:
                 self._outfp_write_with_check(outfp, rec)
                 progress.call(len(rec))
 
-            written_file_entry_inodes = set()
+            # A hard link is another File Identifier for the same File Entry,
+            # so a File Entry can come up here more than once.  File Entries
+            # that only share their data are another matter: each of those
+            # is at a location of its own, and all of them have to be
+            # written.  So go by where the File Entry is.
+            written_file_entry_extents = set()  # type: Set[int]
             udf_file_entries = collections.deque([(self.udf_root, True)])  # type: Deque[Tuple[Optional[udfmod.UDFFileEntry], bool]]
             while udf_file_entries:
                 udf_file_entry, isdir = udf_file_entries.popleft()
@@ -3529,12 +3534,12 @@ class PyCdlib:
                 if udf_file_entry is None:
                     continue
 
-                if udf_file_entry.inode is None or not id(udf_file_entry.inode) in written_file_entry_inodes:
+                if udf_file_entry.extent_location() not in written_file_entry_extents:
                     outfp.seek(udf_file_entry.extent_location() * self.logical_block_size)
                     rec = udf_file_entry.record()
                     self._outfp_write_with_check(outfp, rec)
                     progress.call(len(rec))
-                    written_file_entry_inodes.add(id(udf_file_entry.inode))
+                    written_file_entry_extents.add(udf_file_entry.extent_location())
 
                 if isdir:
                     # fi_descs is an insertion-ordered dict; the first entry
