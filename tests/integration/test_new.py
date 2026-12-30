@@ -12070,6 +12070,39 @@ def test_new_parse_udf_anchor_crc_over_whole_sector():
     assert(iso3.udf_anchors[0].desc_tag.desc_crc_length == 512 - 16)
     iso3.close()
 
+def test_new_parse_udf_anchor_past_pvd_space_size():
+    # PS2 GT4 is a dual-layer disc: the PVD gives the size of the first
+    # layer, and the last UDF anchor is at the end of the second one.
+    # Make an ISO whose last anchor is one extent past the size in the
+    # PVD.  The anchor is only 512 bytes, so the file has to be padded
+    # out to the end of that extent for the anchor to be found in the
+    # last extent when the ISO is opened again.
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_fp(io.BytesIO(b'a'), 1, '/A.;1', udf_path='/a')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    data = bytearray(out.getvalue())
+    space_size = len(data) // 2048 - 1
+    data[16 * 2048 + 80:16 * 2048 + 88] = struct.pack('<L', space_size) + struct.pack('>L', space_size)
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(io.BytesIO(bytes(data)))
+    assert(iso2.pvd.space_size == space_size)
+    assert(len(iso2.udf_anchors) == 2)
+    out2 = io.BytesIO()
+    iso2.write_fp(out2)
+    iso2.close()
+
+    assert(out2.getvalue() == bytes(data))
+
+    iso3 = pycdlib.PyCdlib()
+    iso3.open_fp(io.BytesIO(out2.getvalue()))
+    assert(len(iso3.udf_anchors) == 2)
+    iso3.close()
+
 def test_new_udf_boot_descriptor_round_trip():
     # pycdlib never generates a UDF Boot Descriptor, but it must preserve
     # one it parses.  Splice a BOOT2 descriptor into the volume
