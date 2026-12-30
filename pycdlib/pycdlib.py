@@ -4093,29 +4093,20 @@ class PyCdlib:
 
         return num_bytes_to_add
 
-    def _rm_joliet_dir(self, joliet_path):
-        # type: (bytes) -> int
+    def _rm_joliet_dir(self, joliet_child):
+        # type: (dr.DirectoryRecord) -> int
         """
-        An internal method to remove a directory from the Joliet portion of the ISO.
+        An internal method to remove a directory from the Joliet portion of the
+        ISO.  The caller must already have checked that the record is an empty
+        directory that is not the root.
 
         Args:
-            joliet_path: The Joliet directory to remove.
+            joliet_child: The directory record of the Joliet directory to remove.
         Returns:
             The number of bytes to remove from the ISO for this Joliet directory.
         """
         if self.joliet_vd is None:
             raise pycdlibexception.PyCdlibInternalError('Tried to remove joliet dir from non-Joliet ISO')
-
-        if joliet_path == b'/':
-            raise pycdlibexception.PyCdlibInvalidInput('Cannot remove base directory')
-
-        joliet_child = self._find_joliet_record(joliet_path)
-
-        if not joliet_child.is_dir():
-            raise pycdlibexception.PyCdlibInvalidInput('Cannot remove a file with rm_directory (try rm_file instead)')
-
-        if len(joliet_child.children) > 2:
-            raise pycdlibexception.PyCdlibInvalidInput('Directory must be empty to use rm_directory')
 
         num_bytes_to_remove = joliet_child.get_data_length()
         num_bytes_to_remove += self._remove_child_from_dr(joliet_child,
@@ -5971,8 +5962,10 @@ class PyCdlib:
         if iso_path is None and joliet_path is None and udf_path is None:
             raise pycdlibexception.PyCdlibInvalidInput('Either iso_path or joliet_path must be passed')
 
-        num_bytes_to_remove = 0
+        # Check every path that was passed before removing anything, so that
+        # a problem with one of them leaves the ISO as it was.
 
+        child = None  # type: Optional[dr.DirectoryRecord]
         if iso_path is not None:
             iso_path_bytes = utils.normpath(iso_path)
 
@@ -5987,6 +5980,48 @@ class PyCdlib:
             if len(child.children) > 2:
                 raise pycdlibexception.PyCdlibInvalidInput('Directory must be empty to use rm_directory')
 
+        joliet_child = None  # type: Optional[dr.DirectoryRecord]
+        if joliet_path is not None:
+            joliet_path_bytes = self._normalize_joliet_path(joliet_path)
+
+            if joliet_path_bytes == b'/':
+                raise pycdlibexception.PyCdlibInvalidInput('Cannot remove base directory')
+
+            joliet_child = self._find_joliet_record(joliet_path_bytes)
+
+            if not joliet_child.is_dir():
+                raise pycdlibexception.PyCdlibInvalidInput('Cannot remove a file with rm_directory (try rm_file instead)')
+
+            if len(joliet_child.children) > 2:
+                raise pycdlibexception.PyCdlibInvalidInput('Directory must be empty to use rm_directory')
+
+        udf_target = None  # type: Optional[Tuple[udfmod.UDFFileEntry, udfmod.UDFFileIdentifierDescriptor]]
+        if udf_path is not None:
+            if self.udf_root is None:
+                raise pycdlibexception.PyCdlibInvalidInput('Can only specify a UDF path for a UDF ISO')
+
+            udf_path_bytes = utils.normpath(udf_path)
+
+            if udf_path_bytes == b'/':
+                raise pycdlibexception.PyCdlibInvalidInput('Cannot remove base directory')
+
+            (udf_name, udf_parent) = self._udf_name_and_parent_from_path(udf_path_bytes)
+
+            # The identifiers are stored in the encoding of the File Identifier
+            # Descriptor, which only matches the UTF-8 path for ASCII names.
+            udf_ident = udf_parent.find_file_ident_desc_by_name(udf_name)
+            if not udf_ident.is_dir():
+                raise pycdlibexception.PyCdlibInvalidInput('Cannot remove a file with rm_directory (try rm_file instead)')
+
+            # An empty UDF directory still has the entry for its parent.
+            if udf_ident.file_entry is not None and len(udf_ident.file_entry.fi_descs) > 1:
+                raise pycdlibexception.PyCdlibInvalidInput('Directory must be empty to use rm_directory')
+
+            udf_target = (udf_parent, udf_ident)
+
+        num_bytes_to_remove = 0
+
+        if child is not None:
             num_bytes_to_remove += self._remove_child_from_dr(child,
                                                               child.index_in_parent)
 
@@ -6043,25 +6078,11 @@ class PyCdlib:
                 for ce_area in child.rock_ridge.ce_areas:
                     ce_area.block.remove_entry(ce_area.offset, ce_area.length)
 
-        if joliet_path is not None:
-            num_bytes_to_remove += self._rm_joliet_dir(self._normalize_joliet_path(joliet_path))
+        if joliet_child is not None:
+            num_bytes_to_remove += self._rm_joliet_dir(joliet_child)
 
-        if udf_path is not None:
-            if self.udf_root is None:
-                raise pycdlibexception.PyCdlibInvalidInput('Can only specify a UDF path for a UDF ISO')
-
-            udf_path_bytes = utils.normpath(udf_path)
-
-            if udf_path_bytes == b'/':
-                raise pycdlibexception.PyCdlibInvalidInput('Cannot remove base directory')
-
-            (udf_name, udf_parent) = self._udf_name_and_parent_from_path(udf_path_bytes)
-
-            # The identifiers are stored in the encoding of the File Identifier
-            # Descriptor, which only matches the UTF-8 path for ASCII names.
-            udf_ident = udf_parent.find_file_ident_desc_by_name(udf_name)
-            if not udf_ident.is_dir():
-                raise pycdlibexception.PyCdlibInvalidInput('Cannot remove a file with rm_directory (try rm_file instead)')
+        if udf_target is not None:
+            (udf_parent, udf_ident) = udf_target
             num_extents_to_remove = udf_parent.remove_file_ident_desc_by_name(udf_ident.fi,
                                                                               self.logical_block_size)
             # Remove space (if necessary) in the parent File Identifier

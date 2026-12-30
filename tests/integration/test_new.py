@@ -5792,6 +5792,41 @@ def test_new_rm_directory_joliet_invalid(path, error):
     assert(list(iso.walk(joliet_path='/')) == [('/', ['dir1'], ['foo']), ('/dir1', ['sub'], []), ('/dir1/sub', [], [])])
     iso.close()
 
+@pytest.mark.parametrize('kwargs, error', [
+    ({'joliet_path': '/'}, 'Cannot remove base directory'),
+    ({'joliet_path': '/foo'}, 'Cannot remove a file with rm_directory (try rm_file instead)'),
+    ({'joliet_path': '/dir1'}, 'Directory must be empty to use rm_directory'),
+    ({'joliet_path': '/missing'}, 'Could not find path'),
+    ({'joliet_path': '/empty', 'udf_path': '/'}, 'Cannot remove base directory'),
+    ({'joliet_path': '/empty', 'udf_path': '/foo'}, 'Cannot remove a file with rm_directory (try rm_file instead)'),
+    ({'joliet_path': '/empty', 'udf_path': '/dir1'}, 'Directory must be empty to use rm_directory'),
+    ({'joliet_path': '/empty', 'udf_path': '/missing'}, 'Could not find path'),
+])
+def test_new_rm_directory_later_path_invalid(kwargs, error):
+    # The ISO9660 path is always fine here; a problem with one of the paths
+    # that is looked at after it must not leave the ISO9660 directory removed.
+    iso = pycdlib.PyCdlib()
+    iso.new(joliet=3, udf='2.60')
+    iso.add_fp(io.BytesIO(b'foo\n'), 4, '/FOO.;1', joliet_path='/foo', udf_path='/foo')
+    iso.add_directory('/DIR1', joliet_path='/dir1', udf_path='/dir1')
+    iso.add_directory('/DIR1/SUB', joliet_path='/dir1/sub', udf_path='/dir1/sub')
+    iso.add_directory('/EMPTY', joliet_path='/empty', udf_path='/empty')
+
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso.rm_directory(iso_path='/EMPTY', **kwargs)
+    assert(str(excinfo.value) == error)
+
+    # Nothing must have been removed, and the ISO must still be writable.
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso.open_fp(out)
+    assert(list(iso.walk(iso_path='/')) == [('/', ['EMPTY', 'DIR1'], ['FOO.;1']), ('/DIR1', ['SUB'], []), ('/DIR1/SUB', [], []), ('/EMPTY', [], [])])
+    assert(list(iso.walk(joliet_path='/')) == [('/', ['empty', 'dir1'], ['foo']), ('/dir1', ['sub'], []), ('/dir1/sub', [], []), ('/empty', [], [])])
+    assert(list(iso.walk(udf_path='/')) == [('/', ['empty', 'dir1'], ['foo']), ('/dir1', ['sub'], []), ('/dir1/sub', [], []), ('/empty', [], [])])
+    iso.close()
+
 @uses_deprecated("get_and_write_fp")
 def test_new_get_and_write_dir():
     iso = pycdlib.PyCdlib()
