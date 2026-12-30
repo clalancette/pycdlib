@@ -3149,8 +3149,13 @@ class PyCdlib:
             start = outfp.tell()
             outfp.write(data)
             end = outfp.tell()
-            if end > self.pvd.space_size * self.logical_block_size:
-                raise pycdlibexception.PyCdlibInternalError('Wrote past the end of the ISO! (%d > %d)' % (end, self.pvd.space_size * self.logical_block_size))
+            # The last UDF anchor of an ISO we parsed can be beyond the end
+            # of the volume; see the padding at the end of _write_fp().
+            last_extent = self.pvd.space_size
+            if self.udf_anchors:
+                last_extent = max(last_extent, self.udf_anchors[-1].extent_location() + 1)
+            if end > last_extent * self.logical_block_size:
+                raise pycdlibexception.PyCdlibInternalError('Wrote past the end of the ISO! (%d > %d)' % (end, last_extent * self.logical_block_size))
 
             if enable_overwrite_check:
                 bisect.insort_left(self._write_check_list, self._WriteRange(start, end - 1))
@@ -3568,9 +3573,17 @@ class PyCdlib:
         # written is shorter than a full logical block size.  Not all file-like
         # objects support truncate() to grow a file, so do it the old-fashioned
         # way by seeking to end - 1 and writing a padding '\x00' byte.
+        #
+        # What we wrote can also go past the size of the volume: an ISO we
+        # parsed may have its last UDF anchor at the end of the file, beyond
+        # the space the PVD claims (PS2 GT4, which has a second volume
+        # there).  In that case pad out the logical block that was written
+        # last, so that the anchor is still in the last block of the file.
         outfp.seek(0, os.SEEK_END)
-        total_size = self.pvd.space_size * self.logical_block_size
-        if outfp.tell() != total_size:
+        end = outfp.tell()
+        total_size = max(self.pvd.space_size * self.logical_block_size,
+                         end + (-end % self.logical_block_size))
+        if end != total_size:
             outfp.seek(total_size - 1)
             outfp.write(b'\x00')
 
