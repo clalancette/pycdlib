@@ -1810,6 +1810,60 @@ def test_rr_parse_continuation_can_upgrade_version():
     rr.parse(px_1_12, False, 0, True, b'.')
     assert(rr.rr_version == '1.12')
 
+def test_rr_parse_px_length_overrides_er_id():
+    # The IEEE_P1282 identifier in an ER record is only a hint that this
+    # is Rock Ridge 1.12; a 36-byte PX record next to it says otherwise,
+    # and the PX record is the one that changes size with the version.
+    def le_be(val):
+        return struct.pack('<L', val) + struct.pack('>L', val)
+
+    er = b'ER\x12\x01\x0a\x00\x00\x01IEEE_P1282'
+    px_1_09 = b'PX\x24\x01' + le_be(0o040755) + le_be(1) + le_be(0) + le_be(0)
+
+    rr = pycdlib.rockridge.RockRidge()
+    rr.parse(b'SP\x07\x01\xbe\xef\x00' + er + px_1_09, True, 0, False, b'.')
+    assert(rr.rr_version == '1.09')
+
+def test_rr_parse_continuation_px_length_overrides_er_id():
+    # As above, but laid out the way NetBSD 10.1 does it: the ER record
+    # is in the directory record and the 36-byte PX record is in the
+    # continuation area.
+    def le_be(val):
+        return struct.pack('<L', val) + struct.pack('>L', val)
+
+    er = b'ER\x12\x01\x0a\x00\x00\x01IEEE_P1282'
+    inline = (b'SP\x07\x01\xbe\xef\x00' + er
+              + b'CE\x1c\x01' + le_be(0) + le_be(0) + le_be(0))
+    px_1_09 = b'PX\x24\x01' + le_be(0o040755) + le_be(1) + le_be(0) + le_be(0)
+
+    rr = pycdlib.rockridge.RockRidge()
+    rr.parse(inline, True, 0, False, b'.')
+    assert(rr.rr_version == '1.12')
+
+    rr.parse(px_1_09, False, 0, True, b'.')
+    assert(rr.rr_version == '1.09')
+
+    # Once a length has settled the version, a later area with nothing
+    # but hints in it does not change it.
+    rr.parse(b'ES\x05\x01\x00', False, 0, True, b'.')
+    assert(rr.rr_version == '1.09')
+
+def test_rr_parse_continuation_er_id_can_upgrade_version():
+    # With no PX or SF record anywhere, the identifier in an ER record in
+    # the continuation area is all there is to go by.
+    def le_be(val):
+        return struct.pack('<L', val) + struct.pack('>L', val)
+
+    inline = (b'SP\x07\x01\xbe\xef\x00'
+              + b'CE\x1c\x01' + le_be(0) + le_be(0) + le_be(0))
+
+    rr = pycdlib.rockridge.RockRidge()
+    rr.parse(inline, True, 0, False, b'.')
+    assert(rr.rr_version == '1.09')
+
+    rr.parse(b'ER\x12\x01\x0a\x00\x00\x01IEEE_P1282', False, 0, True, b'.')
+    assert(rr.rr_version == '1.12')
+
 # RockRidgeContinuationBlock and RockRidgeContinuationEntry
 def test_rrcontentry_track_into_empty():
     rr = pycdlib.rockridge.RockRidgeContinuationBlock(24, 2048)
