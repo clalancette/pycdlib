@@ -4058,6 +4058,13 @@ class UDFFileEntry:
 
         len_diff = length - self.info_len
         if len_diff > 0:
+            if not self.alloc_descs:
+                # An empty file has no allocation descriptors, so start with an
+                # empty short one (type 0 in bits 0-2 of the ICB flags).
+                self.icb_tag.flags &= ~0x7
+                short_ad = UDFShortAD()
+                short_ad.new(0)
+                self.alloc_descs.append(short_ad)
             # If we are increasing the length, update the last alloc_desc up
             # to the max of 0x3ffff800, and throw an exception if we overflow.
             new_len = self.alloc_descs[-1].extent_length + len_diff
@@ -4081,6 +4088,9 @@ class UDFFileEntry:
             self.alloc_descs = self.alloc_descs[:alloc_descs_needed]
 
         self.info_len = length
+        # Data embedded in the File Entry (type 3) uses no logical blocks.
+        if (self.icb_tag.flags & 0x7) != 3:
+            self.log_block_recorded = utils.ceiling_div(length, 2048)
 
     def is_file(self):
         # type: () -> bool
@@ -5342,6 +5352,21 @@ class UDFExtendedFileEntry(UDFFileEntry):
         UDFFileEntry.copy_dates(self, other)
         if isinstance(other, UDFExtendedFileEntry):
             self.creation_time = other.creation_time
+
+    def set_data_length(self, length):
+        # type: (int) -> None
+        """
+        Set the length of the data that this UDF Extended File Entry points to.
+
+        Args:
+            length: The new length for the data.
+        Returns:
+            Nothing.
+        """
+        old_len = self.get_data_length()
+        UDFFileEntry.set_data_length(self, length)
+        # The object size also counts any named streams, which don't change.
+        self.obj_size += length - old_len
 
 
 def symlink_to_bytes(symlink_target):

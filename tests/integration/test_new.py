@@ -4267,6 +4267,38 @@ def test_new_update_file_contents_fp_propagates_to_joliet_and_udf():
         assert buf.getvalue() == b'updated', f'{kwargs} returned {buf.getvalue()!r}'
     iso2.close()
 
+@pytest.mark.parametrize('reopen', [False, True])
+@pytest.mark.parametrize('creation_time', [None, 1.0])
+@pytest.mark.parametrize('length', [1, 2048, 5000])
+def test_new_update_file_contents_fp_udf_empty_file(length, creation_time, reopen):
+    # An empty UDF file has no allocation descriptors to grow.
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_fp(io.BytesIO(b''), 0, '/FOO.;1', udf_path='/foo', creation_time=creation_time)
+    if reopen:
+        seed = io.BytesIO()
+        iso.write_fp(seed)
+        iso.close()
+        iso = pycdlib.PyCdlib()
+        iso.open_fp(seed)
+
+    iso.update_file_contents_fp(io.BytesIO(b'a' * length), length, udf_path='/foo')
+
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(out)
+    buf = io.BytesIO()
+    iso2.get_file_from_iso_fp(buf, udf_path='/foo')
+    assert buf.getvalue() == b'a' * length
+    entry = iso2.get_record(udf_path='/foo')
+    assert entry.log_block_recorded == (length + 2047) // 2048
+    if creation_time is not None:
+        assert entry.obj_size == length
+    iso2.close()
+
 def test_new_update_file_contents_via_each_path_kwarg():
     # Each of iso_path / rr_path / joliet_path / udf_path is a valid
     # lookup for update_file_contents_fp on an ISO that has all three
@@ -6625,6 +6657,61 @@ def test_new_udf_onefileonedir():
 
     do_a_test(iso, check_udf_onefileonedir)
 
+    iso.close()
+
+# '\xe9' is stored as latin-1 and '\u65e5' as UTF-16.
+@pytest.mark.parametrize('name', ['caf\xe9', '\u65e5\u672c'])
+def test_new_udf_rm_directory_non_ascii(name):
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_directory('/DIR1', udf_path='/' + name)
+
+    iso.rm_directory('/DIR1', udf_path='/' + name)
+
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso.open_fp(out)
+    assert(list(iso.walk(udf_path='/')) == [('/', [], [])])
+    assert(list(iso.walk(iso_path='/')) == [('/', [], [])])
+    iso.close()
+
+def test_new_udf_rm_directory_non_ascii_nested():
+    # The parent is stored as latin-1 and the child as UTF-16.
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_directory('/DIR1', udf_path='/caf\xe9')
+    iso.add_directory('/DIR1/SUB', udf_path='/caf\xe9/\u65e5\u672c')
+
+    iso.rm_directory('/DIR1/SUB', udf_path='/caf\xe9/\u65e5\u672c')
+
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso.open_fp(out)
+    assert(list(iso.walk(udf_path='/')) == [('/', ['caf\xe9'], []), ('/caf\xe9', [], [])])
+    assert(list(iso.walk(iso_path='/')) == [('/', ['DIR1'], []), ('/DIR1', [], [])])
+    iso.close()
+
+@pytest.mark.parametrize('name', ['foo', 'f\xe9'])
+def test_new_udf_rm_directory_on_file(name):
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_fp(io.BytesIO(b'foo\n'), 4, '/FOO.;1', udf_path='/' + name)
+
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
+        iso.rm_directory(udf_path='/' + name)
+    assert(str(excinfo.value) == 'Cannot remove a file with rm_directory (try rm_file instead)')
+
+    # The file must still be there, and the ISO still writable.
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    iso.open_fp(out)
+    assert(list(iso.walk(udf_path='/')) == [('/', [], [name])])
     iso.close()
 
 def test_new_udf_rm_file():
