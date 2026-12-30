@@ -160,7 +160,7 @@ class DirectoryRecord:
                  'file_unit_size', 'interleave_gap_size', 'len_fi', 'isdir',
                  'orig_extent_loc', 'data_length', 'data_extent_offset',
                  'seqnum', 'is_root', 'parent', 'rock_ridge', 'xa_record',
-                 'file_ident', '_sort_key')
+                 'file_ident', '_sort_key', 'unknown_system_use')
 
     FILE_FLAG_EXISTENCE_BIT = 0
     FILE_FLAG_DIRECTORY_BIT = 1
@@ -201,6 +201,10 @@ class DirectoryRecord:
         self.isdir = False
         self.rock_ridge = None  # type: Optional[rockridge.RockRidge]
         self.xa_record = None  # type: Optional[XARecord]
+        # Whatever is in the System Use area of a record we parsed that is
+        # neither an XA record nor Rock Ridge.  The length of the record
+        # counts it, so it has to be written back out with the record.
+        self.unknown_system_use = b''
         self.inode = None  # type: Optional[inode.Inode]
 
     def parse(self, vd, record, parent, xa=False):
@@ -346,6 +350,8 @@ class DirectoryRecord:
                                       bytes_to_skip,
                                       False,
                                       self._printable_name)
+            else:
+                self.unknown_system_use = record[record_offset:]
 
         if self.xattr_len != 0:
             if self.file_flags & (1 << self.FILE_FLAG_RECORD_BIT):
@@ -1238,7 +1244,7 @@ class DirectoryRecord:
                                self.date.record(), self.file_flags,
                                self.file_unit_size, self.interleave_gap_size,
                                self.seqnum, utils.swab_16bit(self.seqnum),
-                               self.len_fi) + self.file_ident + padstr + xa_rec + rr_rec]
+                               self.len_fi) + self.file_ident + padstr + xa_rec + rr_rec + self.unknown_system_use]
 
         outlist.append(b'\x00' * (len(outlist[0]) % 2))
 
