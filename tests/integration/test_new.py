@@ -12002,6 +12002,40 @@ def test_new_parse_rr_onetwelve_er_with_short_px():
 
     assert(out2.getvalue() == bytes(data))
 
+def test_new_parse_unknown_system_use_round_trip():
+    # PS2 GT4 has 14 zero bytes of System Use area in every directory
+    # record: the size of an XA record, but without the signature.  Make
+    # the same thing by blanking the signature of each XA record.  The
+    # records are still 14 bytes longer than what we know how to parse,
+    # and have to be written back out at that length.
+    iso = pycdlib.PyCdlib()
+    iso.new(xa=True)
+    iso.add_fp(io.BytesIO(b'a'), 1, '/A.;1')
+    iso.add_directory('/DIR1')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    data = bytearray(out.getvalue())
+    xa_sig = b'XA' + b'\x00' * 6
+    count = 0
+    idx = data.find(xa_sig)
+    while idx >= 0:
+        data[idx:idx + 2] = b'\x00\x00'
+        count += 1
+        idx = data.find(xa_sig, idx)
+    # Dot and dotdot in each of the two directories, the file, and the
+    # directory.
+    assert(count == 6)
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(io.BytesIO(bytes(data)))
+    out2 = io.BytesIO()
+    iso2.write_fp(out2)
+    iso2.close()
+
+    assert(out2.getvalue() == bytes(data))
+
 def test_new_udf_boot_descriptor_round_trip():
     # pycdlib never generates a UDF Boot Descriptor, but it must preserve
     # one it parses.  Splice a BOOT2 descriptor into the volume

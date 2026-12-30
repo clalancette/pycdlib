@@ -141,6 +141,20 @@ def test_dr_xa_skipped_when_no_marker():
     assert(rec.xa_record is None)
     assert(rec.rock_ridge is None)
 
+def test_dr_unknown_system_use_is_kept():
+    # A System Use area that is neither an XA record nor Rock Ridge is
+    # counted in the length of the record, so it has to come back out
+    # when the record is written.
+    pvd = pycdlib.headervd.pvd_factory(b'', b'', 0, 0, 2048, b'', b'', b'', b'', b'', b'', b'', 0.0, b'', False)
+    root = _root_dr(pvd)
+
+    record = _DR_HEADER_TEMPLATE + _FAKE_XA_SYSUSE
+
+    rec = pycdlib.dr.DirectoryRecord()
+    rec.parse(pvd, record, root, False)
+    assert(rec.unknown_system_use == _FAKE_XA_SYSUSE)
+    assert(rec.record() == record)
+
 def test_dr_xa_marker_set_with_false_positive():
     # Defensive layer beneath the architectural gate: even when the volume
     # declares XA, a candidate slice whose signature bytes match 'XA' but
