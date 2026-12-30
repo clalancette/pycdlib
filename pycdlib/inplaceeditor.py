@@ -35,7 +35,138 @@ from pycdlib import utils
 from pycdlib.pycdlib import PyCdlib
 
 if TYPE_CHECKING:
-    from typing import Any, BinaryIO, List, Literal, Optional, Set, Tuple, Union  # noqa: F401
+    from typing import Any, BinaryIO, IO, List, Literal, Optional, Set, Tuple, Union  # noqa: F401
+
+
+def _write_volume_descriptors(iso, isofp):
+    # type: (PyCdlib, IO[bytes]) -> None
+    """
+    Write the Primary Volume Descriptor, and the Joliet and Enhanced Volume
+    Descriptors if the ISO has them, back to disk.
+
+    Args:
+        iso: The PyCdlib object that the ISO is open on.
+        isofp: The file object of the ISO, to write to.
+    Returns:
+        Nothing.
+    """
+    isofp.seek(iso.pvd.extent_location() * iso.logical_block_size)
+    isofp.write(iso.pvd.record())
+
+    if iso.joliet_vd is not None:
+        isofp.seek(iso.joliet_vd.extent_location() * iso.logical_block_size)
+        isofp.write(iso.joliet_vd.record())
+
+    if iso.enhanced_vd is not None:
+        isofp.seek(iso.enhanced_vd.extent_location() * iso.logical_block_size)
+        isofp.write(iso.enhanced_vd.record())
+
+
+def _rewrite_dir_record_extent(iso, isofp, parent):
+    # type: (PyCdlib, IO[bytes], dr.DirectoryRecord) -> None
+    """
+    Rewrite all of `parent`'s child directory records to disk in the
+    order pycdlib holds them in memory.  Used by modify_file_in_place
+    to avoid relying on per-record offsets that may be wrong if the
+    on-disk order doesn't match pycdlib's sorted order (issue #122).
+
+    This function owns the bytes from the start of the parent's
+    first extent through parent.data_length.  Any byte in that
+    range that the new in-memory layout does not cover with a
+    record is zero-padded so that the on-disk parser (which expects
+    either a directory record or a zero byte followed by all-zero
+    padding to the end of the data block) does not fall off the
+    rails on stale bytes from a previous on-disk layout.
+
+    Everything this function emits -- records, inter-extent padding,
+    and the trailing pad -- is one contiguous run of bytes starting
+    at the parent's first extent, so it is assembled in memory and
+    committed with a single seek and a single write.  Writing each
+    record individually costs a seek and a write per child, which
+    makes an in-place edit of a large directory dominated by
+    syscalls (a 4000-child directory took ~4000 of each per edit).
+
+    Args:
+        iso: The PyCdlib object that the ISO is open on.
+        isofp: The file object of the ISO, to write to.
+        parent: The parent DirectoryRecord whose children should be
+            written out to disk.
+    Returns:
+        Nothing.
+    """
+    lbs = iso.logical_block_size
+    first_extent = parent.extent_location()
+    dir_extent = first_extent
+    offset_in_extent = 0
+    parts = []  # type: List[bytes]
+    for ch in parent.children:
+        recstr = ch.record()
+        if offset_in_extent + len(recstr) > lbs:
+            # The next record won't fit in the current extent.
+            # Zero-pad the rest of this extent before advancing,
+            # so any stale bytes from a prior on-disk layout are
+            # cleared.
+            parts.append(b'\x00' * (lbs - offset_in_extent))
+            dir_extent += 1
+            offset_in_extent = 0
+        parts.append(recstr)
+        offset_in_extent += len(recstr)
+
+    # Zero-pad from the end of the last record through the end of
+    # parent.data_length.  data_length tracks the in-memory extent
+    # span (the writer maintains it through _add_child overflow and
+    # remove_child underflow); the on-disk parser will read up to
+    # this many bytes, so every byte in that range must be either a
+    # valid record or part of the zero-padding tail.
+    last_byte = dir_extent * lbs + offset_in_extent
+    end_byte = first_extent * lbs + parent.data_length
+    if last_byte < end_byte:
+        parts.append(b'\x00' * (end_byte - last_byte))
+
+    isofp.seek(first_extent * lbs)
+    isofp.write(b''.join(parts))
+
+
+def _rewrite_subdir_dotdots(iso, isofp, parent):
+    # type: (PyCdlib, IO[bytes], dr.DirectoryRecord) -> None
+    """
+    Patch each subdirectory of `parent` so its on-disk dotdot
+    record matches the in-memory dotdot.  Each subdirectory's
+    dotdot record carries `parent.data_length` (the "size of the
+    parent's directory data extent" field per ISO9660); when
+    `_remove_child`'s underflow handler or `_add_child`'s overflow
+    handler changes parent.data_length, it updates each
+    subdirectory's in-memory dotdot to match -- but those dotdot
+    records live in their respective subdirectories' own extents
+    on disk, which `modify_file_in_place` does not otherwise
+    rewrite.  Without this writeback the on-disk dotdots claim a
+    stale parent data_length.  Real parsers don't use the field
+    for navigation (they follow dotdot.extent_location and bound
+    reads via the grandparent's record of the parent), but the
+    on-disk state is spec-inconsistent.
+
+    Idempotent: subdirectories whose in-memory dotdot already
+    matches the on-disk bytes get the same bytes written back.
+
+    Args:
+        iso: The PyCdlib object that the ISO is open on.
+        isofp: The file object of the ISO, to write to.
+        parent: The DirectoryRecord whose subdirectories' dotdot
+            records should be brought up to date on disk.
+    Returns:
+        Nothing.
+    """
+    lbs = iso.logical_block_size
+    for subdir in parent._subdir_children:  # pylint: disable=protected-access
+        if len(subdir.children) < 2:
+            continue
+        dot = subdir.children[0]
+        dotdot = subdir.children[1]
+        # dotdot lives at offset dot.dr_len within subdir's first
+        # extent (it is always the second record, right after dot).
+        offset = subdir.extent_location() * lbs + dot.dr_len
+        isofp.seek(offset)
+        isofp.write(dotdot.record())
 
 
 def _find_record(iso, iso_path=None, rr_path=None, joliet_path=None,
@@ -74,9 +205,9 @@ def _find_record(iso, iso_path=None, rr_path=None, joliet_path=None,
     return iso._find_iso_record(utils.normpath(iso_path))  # type: ignore[arg-type]  # pylint: disable=protected-access
 
 
-def _do_modify_file_in_place(iso, fp, length, iso_path=None, rr_path=None,
-                             joliet_path=None, udf_path=None):
-    # type: (PyCdlib, BinaryIO, int, Optional[str], Optional[str], Optional[str], Optional[str]) -> None
+def _do_modify_file_in_place(iso, isofp, fp, length, iso_path=None,
+                             rr_path=None, joliet_path=None, udf_path=None):
+    # type: (PyCdlib, IO[bytes], BinaryIO, int, Optional[str], Optional[str], Optional[str], Optional[str]) -> None
     """
     Implementation of in-place modification of a file's bytes.  Operates
     on an open :class:`pycdlib.pycdlib.PyCdlib` object's internal state; not a
@@ -93,7 +224,7 @@ def _do_modify_file_in_place(iso, fp, length, iso_path=None, rr_path=None,
     if not iso._initialized:  # pylint: disable=protected-access
         raise pycdlibexception.PyCdlibInvalidInput('This object is not initialized; call either open() or new() to create an ISO')
 
-    if hasattr(iso._cdfp, 'mode') and not iso._cdfp.mode.startswith(('r+', 'w', 'a', 'rb+')):  # pylint: disable=protected-access
+    if hasattr(isofp, 'mode') and not isofp.mode.startswith(('r+', 'w', 'a', 'rb+')):
         raise pycdlibexception.PyCdlibInvalidInput('To modify a file in place, the original ISO must have been opened in a write mode (r+, w, or a)')
 
     child = _find_record(iso, iso_path, rr_path, joliet_path, udf_path)
@@ -128,23 +259,7 @@ def _do_modify_file_in_place(iso, fp, length, iso_path=None, rr_path=None,
     # If we made it here, we have successfully updated all of the in-memory
     # metadata.  Now we can go and modify the on-disk file.
 
-    iso._seek_to_extent(iso.pvd.extent_location())  # pylint: disable=protected-access
-
-    # First write out the PVD.
-    rec = iso.pvd.record()
-    iso._cdfp.write(rec)  # pylint: disable=protected-access
-
-    # Write out the joliet VD.
-    if iso.joliet_vd is not None:
-        iso._seek_to_extent(iso.joliet_vd.extent_location())  # pylint: disable=protected-access
-        rec = iso.joliet_vd.record()
-        iso._cdfp.write(rec)  # pylint: disable=protected-access
-
-    # Write out the enhanced VD.
-    if iso.enhanced_vd is not None:
-        iso._seek_to_extent(iso.enhanced_vd.extent_location())  # pylint: disable=protected-access
-        rec = iso.enhanced_vd.record()
-        iso._cdfp.write(rec)  # pylint: disable=protected-access
+    _write_volume_descriptors(iso, isofp)
 
     # The UDF anchors, descriptors, and partition length aren't
     # affected -- the file's on-disk extent allocation is unchanged.
@@ -155,10 +270,10 @@ def _do_modify_file_in_place(iso, fp, length, iso_path=None, rr_path=None,
     # the record we looked up: for a UDF File Entry, extent_location() is
     # the entry's own extent, not the data's, and writing there would
     # clobber the File Entry.
-    iso._seek_to_extent(child.inode.extent_location())  # pylint: disable=protected-access
+    isofp.seek(child.inode.extent_location() * iso.logical_block_size)
     with inode.InodeOpenData(child.inode, iso.logical_block_size) as (data_fp, data_len):
-        utils.copy_data(data_len, iso.logical_block_size, data_fp, iso._cdfp)  # pylint: disable=protected-access
-        utils.zero_pad(iso._cdfp, data_len, iso.logical_block_size)  # pylint: disable=protected-access
+        utils.copy_data(data_len, iso.logical_block_size, data_fp, isofp)
+        utils.zero_pad(isofp, data_len, iso.logical_block_size)
 
     # If the new content uses fewer extents than the old, the file's
     # original allocation still holds the tail of the old content past
@@ -166,7 +281,7 @@ def _do_modify_file_in_place(iso, fp, length, iso_path=None, rr_path=None,
     # so we don't leak the old data into the volume.
     if new_num_extents < old_num_extents:
         orphan_extents = old_num_extents - new_num_extents
-        iso._cdfp.write(b'\x00' * (orphan_extents * iso.logical_block_size))  # pylint: disable=protected-access
+        isofp.write(b'\x00' * (orphan_extents * iso.logical_block_size))
 
     # Finally update the directory record entries that reference this
     # file with the new length.  For UDF the file entry has its own
@@ -200,27 +315,27 @@ def _do_modify_file_in_place(iso, fp, length, iso_path=None, rr_path=None,
             node = record.parent  # type: Optional[dr.DirectoryRecord]
             while node is not None and id(node) not in rewritten_parents:
                 rewritten_parents.add(id(node))
-                iso._rewrite_dir_record_extent(node)  # pylint: disable=protected-access
+                _rewrite_dir_record_extent(iso, isofp, node)
                 # Each subdirectory of `node` has a dotdot record
                 # (in its own extent) whose data_length carries
                 # node.data_length.  _add_child / _remove_child
                 # keep those dotdots in sync in memory, but the
                 # bytes on disk haven't been touched unless we
                 # rewrite them here.
-                iso._rewrite_subdir_dotdots(node)  # pylint: disable=protected-access
+                _rewrite_subdir_dotdots(iso, isofp, node)
                 node = node.parent
         elif isinstance(record, udfmod.UDFFileEntry):
             record.set_data_length(length)
             abs_offset = record.extent_location() * iso.logical_block_size
-            iso._cdfp.seek(abs_offset)  # pylint: disable=protected-access
-            iso._cdfp.write(record.record())  # pylint: disable=protected-access
+            isofp.seek(abs_offset)
+            isofp.write(record.record())
         else:
             # This should never happen
             raise pycdlibexception.PyCdlibInternalError('Invalid record type')
 
 
-def _rewrite_udf_dir(iso, parent, old_length):
-    # type: (PyCdlib, udfmod.UDFFileEntry, int) -> None
+def _rewrite_udf_dir(iso, isofp, parent, old_length):
+    # type: (PyCdlib, IO[bytes], udfmod.UDFFileEntry, int) -> None
     """
     Rewrite the File Identifier Descriptors of a UDF directory, and the
     directory's File Entry, to disk.  The descriptors are written one after
@@ -248,16 +363,16 @@ def _rewrite_udf_dir(iso, parent, old_length):
     old_end = utils.ceiling_div(old_length, lbs) * lbs
     parts.append(b'\x00' * (old_end - length))
 
-    iso._seek_to_extent(first_extent)  # pylint: disable=protected-access
-    iso._cdfp.write(b''.join(parts))  # pylint: disable=protected-access
+    isofp.seek(first_extent * iso.logical_block_size)
+    isofp.write(b''.join(parts))
 
-    iso._seek_to_extent(parent.extent_location())  # pylint: disable=protected-access
-    iso._cdfp.write(parent.record())  # pylint: disable=protected-access
+    isofp.seek(parent.extent_location() * iso.logical_block_size)
+    isofp.write(parent.record())
 
 
-def _do_rm_file(iso, iso_path=None, rr_path=None, joliet_path=None,
+def _do_rm_file(iso, isofp, iso_path=None, rr_path=None, joliet_path=None,
                 udf_path=None):
-    # type: (PyCdlib, Optional[str], Optional[str], Optional[str], Optional[str]) -> None
+    # type: (PyCdlib, IO[bytes], Optional[str], Optional[str], Optional[str], Optional[str]) -> None
     """
     Implementation of in-place file removal.  Operates on an open
     :class:`pycdlib.pycdlib.PyCdlib` object's internal state; not a public API.
@@ -279,7 +394,7 @@ def _do_rm_file(iso, iso_path=None, rr_path=None, joliet_path=None,
     if not iso._initialized:  # pylint: disable=protected-access
         raise pycdlibexception.PyCdlibInvalidInput('This object is not initialized; call either open() or new() to create an ISO')
 
-    if hasattr(iso._cdfp, 'mode') and not iso._cdfp.mode.startswith(('r+', 'w', 'a', 'rb+')):  # pylint: disable=protected-access
+    if hasattr(isofp, 'mode') and not isofp.mode.startswith(('r+', 'w', 'a', 'rb+')):
         raise pycdlibexception.PyCdlibInvalidInput('To modify a file in place, the original ISO must have been opened in a write mode (r+, w, or a)')
 
     child = _find_record(iso, iso_path, rr_path, joliet_path, udf_path)
@@ -365,8 +480,8 @@ def _do_rm_file(iso, iso_path=None, rr_path=None, joliet_path=None,
         node = parent  # type: Optional[dr.DirectoryRecord]
         while node is not None and id(node) not in rewritten:
             rewritten.add(id(node))
-            iso._rewrite_dir_record_extent(node)  # pylint: disable=protected-access
-            iso._rewrite_subdir_dotdots(node)  # pylint: disable=protected-access
+            _rewrite_dir_record_extent(iso, isofp, node)
+            _rewrite_subdir_dotdots(iso, isofp, node)
             node = node.parent
 
     # Write the updated PVDs and Joliet VD back to disk.  The on-disk
@@ -374,33 +489,25 @@ def _do_rm_file(iso, iso_path=None, rr_path=None, joliet_path=None,
     # freed) but other fields embedded in the VDs -- the root
     # directory record's data_length, for instance -- may have shifted
     # if the up-walk reached root.
-    iso._seek_to_extent(iso.pvd.extent_location())  # pylint: disable=protected-access
-    iso._cdfp.write(iso.pvd.record())  # pylint: disable=protected-access
-
-    if iso.joliet_vd is not None:
-        iso._seek_to_extent(iso.joliet_vd.extent_location())  # pylint: disable=protected-access
-        iso._cdfp.write(iso.joliet_vd.record())  # pylint: disable=protected-access
-
     if iso.enhanced_vd is not None:
         iso.enhanced_vd.copy_sizes(iso.pvd)
-        iso._seek_to_extent(iso.enhanced_vd.extent_location())  # pylint: disable=protected-access
-        iso._cdfp.write(iso.enhanced_vd.record())  # pylint: disable=protected-access
+    _write_volume_descriptors(iso, isofp)
 
     # Now the UDF side.  A UDF directory only says how long it is in its
     # own File Entry, so unlike ISO9660 there is nothing to walk up to.
     for udf_parent, old_length in udf_parents:
-        _rewrite_udf_dir(iso, udf_parent, old_length)
+        _rewrite_udf_dir(iso, isofp, udf_parent, old_length)
 
     # Removing a File Identifier Descriptor took the file out of the count
     # of files in the Logical Volume Integrity Descriptor.
     if udf_parents and iso.udf_logical_volume_integrity is not None:
-        iso._seek_to_extent(iso.udf_logical_volume_integrity.extent_location())  # pylint: disable=protected-access
-        iso._cdfp.write(iso.udf_logical_volume_integrity.record())  # pylint: disable=protected-access
+        isofp.seek(iso.udf_logical_volume_integrity.extent_location() * iso.logical_block_size)
+        isofp.write(iso.udf_logical_volume_integrity.record())
 
 
-def _do_add_fp(iso, data_source, length, manage_fp, iso_path,
+def _do_add_fp(iso, isofp, data_source, length, manage_fp, iso_path,
                rr_name=None, joliet_path=None, file_mode=None):
-    # type: (PyCdlib, Union[BinaryIO, str], int, bool, str, Optional[str], Optional[str], Optional[int]) -> None
+    # type: (PyCdlib, IO[bytes], Union[BinaryIO, str], int, bool, str, Optional[str], Optional[str], Optional[int]) -> None
     """
     Implementation of in-place file addition.  Operates on an open
     :class:`pycdlib.pycdlib.PyCdlib` object's internal state; not a public API.
@@ -425,7 +532,7 @@ def _do_add_fp(iso, data_source, length, manage_fp, iso_path,
     if not iso._initialized:  # pylint: disable=protected-access
         raise pycdlibexception.PyCdlibInvalidInput('This object is not initialized; call either open() or new() to create an ISO')
 
-    if hasattr(iso._cdfp, 'mode') and not iso._cdfp.mode.startswith(('r+', 'w', 'a', 'rb+')):  # pylint: disable=protected-access
+    if hasattr(isofp, 'mode') and not isofp.mode.startswith(('r+', 'w', 'a', 'rb+')):
         raise pycdlibexception.PyCdlibInvalidInput('To modify a file in place, the original ISO must have been opened in a write mode (r+, w, or a)')
 
     if iso.udf_root is not None:
@@ -526,34 +633,25 @@ def _do_add_fp(iso, data_source, length, manage_fp, iso_path,
         iso.enhanced_vd.copy_sizes(iso.pvd)
 
     # Commit to disk: write the file data at the reserved extent.
-    iso._seek_to_extent(new_data_extent)  # pylint: disable=protected-access
+    isofp.seek(new_data_extent * iso.logical_block_size)
     if isinstance(data_source, str):
         with open(data_source, 'rb') as fp:
-            utils.copy_data(length, iso.logical_block_size, fp, iso._cdfp)  # pylint: disable=protected-access
+            utils.copy_data(length, iso.logical_block_size, fp, isofp)
     else:
-        utils.copy_data(length, iso.logical_block_size, data_source, iso._cdfp)  # pylint: disable=protected-access
-    utils.zero_pad(iso._cdfp, length, iso.logical_block_size)  # pylint: disable=protected-access
+        utils.copy_data(length, iso.logical_block_size, data_source, isofp)
+    utils.zero_pad(isofp, length, iso.logical_block_size)
 
     # Rewrite each affected parent's directory extent on disk so the
     # new record becomes visible to a future parser.
-    iso._rewrite_dir_record_extent(iso_parent)  # pylint: disable=protected-access
-    iso._rewrite_subdir_dotdots(iso_parent)  # pylint: disable=protected-access
+    _rewrite_dir_record_extent(iso, isofp, iso_parent)
+    _rewrite_subdir_dotdots(iso, isofp, iso_parent)
     if joliet_parent is not None:
-        iso._rewrite_dir_record_extent(joliet_parent)  # pylint: disable=protected-access
-        iso._rewrite_subdir_dotdots(joliet_parent)  # pylint: disable=protected-access
+        _rewrite_dir_record_extent(iso, isofp, joliet_parent)
+        _rewrite_subdir_dotdots(iso, isofp, joliet_parent)
 
     # Write the updated PVD / Joliet VD / Enhanced VD back so the
     # bumped space_size lands on disk.
-    iso._seek_to_extent(iso.pvd.extent_location())  # pylint: disable=protected-access
-    iso._cdfp.write(iso.pvd.record())  # pylint: disable=protected-access
-
-    if iso.joliet_vd is not None:
-        iso._seek_to_extent(iso.joliet_vd.extent_location())  # pylint: disable=protected-access
-        iso._cdfp.write(iso.joliet_vd.record())  # pylint: disable=protected-access
-
-    if iso.enhanced_vd is not None:
-        iso._seek_to_extent(iso.enhanced_vd.extent_location())  # pylint: disable=protected-access
-        iso._cdfp.write(iso.enhanced_vd.record())  # pylint: disable=protected-access
+    _write_volume_descriptors(iso, isofp)
 
 
 class InPlaceEditor:
@@ -565,7 +663,7 @@ class InPlaceEditor:
     separate output file the way ``write_fp`` produces.
     """
 
-    __slots__ = ('_iso',)
+    __slots__ = ('_iso', '_fp')
 
     def __init__(self, filename, mode='rb+'):
         # type: (str, str) -> None
@@ -579,8 +677,17 @@ class InPlaceEditor:
         Returns:
             Nothing.
         """
+        # The editor writes to the file itself, so it holds on to it rather
+        # than having the PyCdlib object open it.
+        self._fp = open(filename, mode)  # pylint: disable=consider-using-with,unspecified-encoding
         self._iso = PyCdlib()
-        self._iso.open(filename, mode=mode)
+        try:
+            # The mode is the caller's, so mypy cannot tell that this is a
+            # binary file.  PyCdlib refuses one that is not.
+            self._iso.open_fp(self._fp)  # type: ignore[arg-type]
+        except Exception:
+            self._fp.close()
+            raise
 
     def __enter__(self):
         # type: () -> InPlaceEditor
@@ -588,7 +695,10 @@ class InPlaceEditor:
 
     def __exit__(self, exc_type, exc_value, traceback):
         # type: (object, object, object) -> Literal[False]
-        self._iso.close()
+        try:
+            self._iso.close()
+        finally:
+            self._fp.close()
         return False  # don't suppress exceptions
 
     def modify_file(self, fp, length, iso_path=None, rr_path=None,
@@ -621,9 +731,9 @@ class InPlaceEditor:
         Returns:
             Nothing.
         """
-        _do_modify_file_in_place(self._iso, fp, length, iso_path=iso_path,
-                                 rr_path=rr_path, joliet_path=joliet_path,
-                                 udf_path=udf_path)
+        _do_modify_file_in_place(self._iso, self._fp, fp, length,
+                                 iso_path=iso_path, rr_path=rr_path,
+                                 joliet_path=joliet_path, udf_path=udf_path)
 
     def rm_file(self, iso_path=None, rr_path=None, joliet_path=None,
                 udf_path=None):
@@ -660,7 +770,7 @@ class InPlaceEditor:
         Returns:
             Nothing.
         """
-        _do_rm_file(self._iso, iso_path=iso_path, rr_path=rr_path,
+        _do_rm_file(self._iso, self._fp, iso_path=iso_path, rr_path=rr_path,
                     joliet_path=joliet_path, udf_path=udf_path)
 
     def add_fp(self, fp, length, iso_path, rr_name=None, joliet_path=None,
@@ -700,7 +810,7 @@ class InPlaceEditor:
         Returns:
             Nothing.
         """
-        _do_add_fp(self._iso, fp, length, False, iso_path,
+        _do_add_fp(self._iso, self._fp, fp, length, False, iso_path,
                    rr_name=rr_name,
                    joliet_path=joliet_path,
                    file_mode=file_mode)
@@ -729,8 +839,8 @@ class InPlaceEditor:
             Nothing.
         """
         import os  # pylint: disable=import-outside-toplevel
-        _do_add_fp(self._iso, filename, os.stat(filename).st_size, True,
-                   iso_path,
+        _do_add_fp(self._iso, self._fp, filename, os.stat(filename).st_size,
+                   True, iso_path,
                    rr_name=rr_name,
                    joliet_path=joliet_path,
                    file_mode=file_mode)

@@ -11086,15 +11086,61 @@ def test_new_in_place_rm_file_not_initialized():
     iso = pycdlib.PyCdlib()
 
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
-        pycdlib.inplaceeditor._do_rm_file(iso, '/FOO.;1')
+        pycdlib.inplaceeditor._do_rm_file(iso, iso._cdfp, '/FOO.;1')
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
 
 def test_new_in_place_add_fp_not_initialized():
     iso = pycdlib.PyCdlib()
 
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
-        pycdlib.inplaceeditor._do_add_fp(iso, io.BytesIO(b'x'), 1, False, '/BAR.;1')
+        pycdlib.inplaceeditor._do_add_fp(iso, iso._cdfp, io.BytesIO(b'x'), 1, False, '/BAR.;1')
     assert(str(excinfo.value) == 'This object is not initialized; call either open() or new() to create an ISO')
+
+def test_new_in_place_editor_not_an_iso(tmpdir):
+    # The editor opens the file itself, and has to let go of it again if
+    # what is in it turns out not to be an ISO.
+    iso_path = str(tmpdir.join('test.iso'))
+    with open(iso_path, 'wb') as f:
+        f.write(b'\x00' * 2048 * 20)
+
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO):
+        pycdlib.InPlaceEditor(iso_path)
+
+    # Nothing was written to it.
+    with open(iso_path, 'rb') as f:
+        assert(f.read() == b'\x00' * 2048 * 20)
+
+def test_new_in_place_rm_file_next_to_empty_directory(tmpdir):
+    # A directory whose extent is all zeros has no entries at all, not even
+    # the ones for itself and its parent.  Removing a file next to it
+    # rewrites the parent, which has to leave that directory alone.
+    iso_path = str(tmpdir.join('test.iso'))
+    iso = pycdlib.PyCdlib()
+    iso.new()
+    iso.add_directory('/DIR1')
+    iso.add_fp(io.BytesIO(b'foo\n'), 4, '/FOO.;1')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    dir_extent = iso.get_record(iso_path='/DIR1').extent_location()
+    iso.close()
+
+    data = bytearray(out.getvalue())
+    data[dir_extent * 2048:(dir_extent + 1) * 2048] = b'\x00' * 2048
+    with open(iso_path, 'wb') as f:
+        f.write(data)
+
+    with pycdlib.InPlaceEditor(iso_path) as ed:
+        assert(len(ed._iso.get_record(iso_path='/DIR1').children) == 0)
+        ed.rm_file(iso_path='/FOO.;1')
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open(iso_path)
+    assert([c.file_identifier() for c in iso2.list_children(iso_path='/')] == [b'.', b'..', b'DIR1'])
+    assert(len(iso2.get_record(iso_path='/DIR1').children) == 0)
+    iso2.close()
+    with open(iso_path, 'rb') as f:
+        f.seek(dir_extent * 2048)
+        assert(f.read(2048) == b'\x00' * 2048)
 
 def test_new_in_place_rm_file_read_only_iso(tmpdir):
     iso_path = str(tmpdir.join('test.iso'))
@@ -11110,7 +11156,7 @@ def test_new_in_place_rm_file_read_only_iso(tmpdir):
     iso2.open(iso_path)
 
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
-        pycdlib.inplaceeditor._do_rm_file(iso2, '/FOO.;1')
+        pycdlib.inplaceeditor._do_rm_file(iso2, iso2._cdfp, '/FOO.;1')
     assert(str(excinfo.value) == 'To modify a file in place, the original ISO must have been opened in a write mode (r+, w, or a)')
 
     iso2.close()
@@ -11128,7 +11174,7 @@ def test_new_in_place_add_fp_read_only_iso(tmpdir):
     iso2.open(iso_path)
 
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidInput) as excinfo:
-        pycdlib.inplaceeditor._do_add_fp(iso2, io.BytesIO(b'x'), 1, False, '/BAR.;1')
+        pycdlib.inplaceeditor._do_add_fp(iso2, iso2._cdfp, io.BytesIO(b'x'), 1, False, '/BAR.;1')
     assert(str(excinfo.value) == 'To modify a file in place, the original ISO must have been opened in a write mode (r+, w, or a)')
 
     iso2.close()
