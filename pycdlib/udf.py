@@ -627,8 +627,14 @@ class UDFTag:
         if not self._initialized:
             raise pycdlibexception.PyCdlibInternalError('UDF Descriptor Tag not initialized')
 
+        # A tag we parsed keeps the CRC length it had, since some descriptors
+        # are recorded with a CRC over only the first part of them.  It can
+        # also be longer than the descriptor, with the CRC running on over
+        # the rest of the sector (PS2 GT4 does this for its anchors).  We
+        # only write the descriptor itself, so that is as far as the CRC can
+        # go.
         crc_byte_len = len(crc_bytes)
-        if self.desc_crc_length >= 0:
+        if 0 <= self.desc_crc_length < crc_byte_len:
             crc_byte_len = self.desc_crc_length
 
         # We need to compute the checksum, but we'll do that by first creating

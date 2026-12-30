@@ -328,6 +328,23 @@ def test_tag_parse():
     assert(tag.tag_location == 0)
     assert(tag._initialized)
 
+def test_tag_record_crc_length_longer_than_descriptor():
+    # A tag that was parsed with a CRC over more bytes than the descriptor
+    # it is written back with gets a CRC over just that descriptor.
+    orig = pycdlib.udf.UDFTag()
+    orig.new(2)
+    data = b'\x01\x02\x00\x00'
+
+    tag = pycdlib.udf.UDFTag()
+    tag.parse(orig.record(data) + data, 0)
+    assert(tag.desc_crc_length == 4)
+
+    rec = tag.record(data[:2])
+
+    tag2 = pycdlib.udf.UDFTag()
+    tag2.parse(rec + data[:2], 0)
+    assert(tag2.desc_crc_length == 2)
+
 def test_tag_record_not_initialized():
     tag = pycdlib.udf.UDFTag()
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInternalError) as excinfo:
