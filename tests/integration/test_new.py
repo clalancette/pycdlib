@@ -11954,10 +11954,33 @@ def test_new_open_fp_without_seek_end_small():
     iso2.close()
 
 def test_new_parse_inconsistent_rock_ridge_versions():
-    # Rewrite the ER record's extension identifier from the 1.09 string
-    # to the 1.12 string.  The root dot record (which carries the ER)
-    # then parses as 1.12 while every other record still parses as
-    # 1.09, and the parser refuses the mix.
+    # Shorten the last PX record on a 1.12 ISO from 44 bytes to the 36
+    # bytes that 1.09 uses, and fill the 8 bytes left over with a
+    # padding record.  That record then parses as 1.09 while the ones
+    # before it parse as 1.12, and the parser refuses the mix.
+    iso = pycdlib.PyCdlib()
+    iso.new(rock_ridge='1.12')
+    iso.add_fp(io.BytesIO(b'a'), 1, '/A.;1', rr_name='a')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    data = bytearray(out.getvalue())
+    idx = data.rfind(b'PX\x2c\x01')
+    assert(idx > 0)
+    data[idx + 2] = 36
+    data[idx + 36:idx + 44] = b'PD\x08\x01\x00\x00\x00\x00'
+
+    iso2 = pycdlib.PyCdlib()
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
+        iso2.open_fp(io.BytesIO(bytes(data)))
+    assert(str(excinfo.value) == 'Inconsistent Rock Ridge versions on the ISO! (established 1.12, new record reports 1.09)')
+
+def test_new_parse_rr_onetwelve_er_with_short_px():
+    # NetBSD 10.1 install ISOs use the Rock Ridge 1.12 extension
+    # identifier, IEEE_P1282, with the 36-byte PX records of 1.09.  The
+    # length of the PX records is what decides the layout, so such an ISO
+    # is 1.09 throughout, and the identifier is kept as it was found.
     iso = pycdlib.PyCdlib()
     iso.new(rock_ridge='1.09')
     iso.add_fp(io.BytesIO(b'a'), 1, '/A.;1', rr_name='a')
@@ -11971,9 +11994,13 @@ def test_new_parse_inconsistent_rock_ridge_versions():
     data[idx:idx + 10] = b'IEEE_P1282'
 
     iso2 = pycdlib.PyCdlib()
-    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
-        iso2.open_fp(io.BytesIO(bytes(data)))
-    assert(str(excinfo.value) == 'Inconsistent Rock Ridge versions on the ISO! (established 1.12, new record reports 1.09)')
+    iso2.open_fp(io.BytesIO(bytes(data)))
+    assert(iso2.rock_ridge == '1.09')
+    out2 = io.BytesIO()
+    iso2.write_fp(out2)
+    iso2.close()
+
+    assert(out2.getvalue() == bytes(data))
 
 def test_new_udf_boot_descriptor_round_trip():
     # pycdlib never generates a UDF Boot Descriptor, but it must preserve

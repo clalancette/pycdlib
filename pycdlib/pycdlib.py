@@ -1423,11 +1423,12 @@ class PyCdlib:
                                                       lastbyte)
 
                 # The PX record could be in the continuation blob, so the
-                # continuation is relevant to determine the actual Rock
-                # Ridge version.
+                # version that the record has once the continuation has been
+                # parsed is the one to go by.  It can be lower than the one
+                # the directory record gave on its own.
                 rr_ce = self._follow_rock_ridge_ce_chain(new_record,
                                                          iso_file_length)
-                self._set_rock_ridge(max(rr, rr_ce))
+                self._set_rock_ridge(rr_ce or rr)
 
                 if not saw_rrip_er and new_record.rock_ridge is not None:
                     er = new_record.rock_ridge.dr_entries.er_record
