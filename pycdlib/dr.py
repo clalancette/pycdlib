@@ -1041,6 +1041,25 @@ class DirectoryRecord:
         if child.is_dir() and not child.is_dot() and not child.is_dotdot():
             self._subdir_children.remove(child)
 
+        # Likewise for rr_children, or a Rock Ridge path would still find
+        # the child after it is gone.  The list is sorted by Rock Ridge name,
+        # and more than one child can have the same name (a file and its
+        # Associated File), so find the name and then this very child.
+        if child.rock_ridge is not None and not child.is_dot() and not child.is_dotdot():
+            rr_name = child.rock_ridge.name()
+            lo = 0
+            hi = len(self.rr_children)
+            while lo < hi:
+                mid = (lo + hi) // 2
+                rr = self.rr_children[mid].rock_ridge
+                if rr is not None and rr.name() < rr_name:
+                    lo = mid + 1
+                else:
+                    hi = mid
+            while self.rr_children[lo] is not child:
+                lo += 1
+            del self.rr_children[lo]
+
         # We now have to check if we need to remove a logical block.
         # We have to iterate over the entire list again, because where we
         # removed this last entry may rearrange the empty spaces in the blocks
