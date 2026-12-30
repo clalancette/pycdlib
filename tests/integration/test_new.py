@@ -4083,6 +4083,52 @@ def test_new_udf_blank_deleted_file_ident_multi_extent_directory(tmpdir):
         iso.open(iso_path)
     assert(str(excinfo.value) == 'Only UDF File Identifier Descriptor Encodings 8 or 16 are supported')
 
+def test_new_udf_file_entries_share_data(tmpdir):
+    # Some tools store the data of identical files once, and give each of
+    # the files a UDF File Entry of its own that points at it.  pycdlib
+    # never writes that, so make one by pointing the File Entry of one file
+    # at the data of another.
+    iso_path = str(tmpdir.join('test.iso'))
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_fp(io.BytesIO(b'aaaa'), 4, '/A.;1', udf_path='/a')
+    iso.add_fp(io.BytesIO(b'bbbb'), 4, '/B.;1', udf_path='/b')
+    iso.write(iso_path)
+    iso.close()
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open(iso_path)
+    entry_a = iso2.get_record(udf_path='/a')
+    entry_b = iso2.get_record(udf_path='/b')
+    entry_b.alloc_descs[0].log_block_num = entry_a.alloc_descs[0].log_block_num
+    rec = entry_b.record()
+    entry_b_extent = entry_b.extent_location()
+    iso2.close()
+    with open(iso_path, 'r+b') as f:
+        f.seek(entry_b_extent * 2048)
+        f.write(rec)
+
+    iso3 = pycdlib.PyCdlib()
+    iso3.open(iso_path)
+    entry_a = iso3.get_record(udf_path='/a')
+    entry_b = iso3.get_record(udf_path='/b')
+    assert(entry_a.inode is entry_b.inode)
+    assert(entry_a.extent_location() != entry_b.extent_location())
+    out = io.BytesIO()
+    iso3.write_fp(out)
+    iso3.close()
+
+    # Both of the File Entries have to be in what was written out.
+    iso4 = pycdlib.PyCdlib()
+    iso4.open_fp(out)
+    assert(_udf_names(iso4) == [b'a', b'b'])
+    for name in ('a', 'b'):
+        assert(iso4.get_record(udf_path='/' + name).get_data_length() == 4)
+        buf = io.BytesIO()
+        iso4.get_file_from_iso_fp(buf, udf_path='/' + name)
+        assert(buf.getvalue() == b'aaaa')
+    iso4.close()
+
 def _udf_partition_slack(iso):
     # The number of blocks between the end of the UDF partition and the end
     # of the ISO.  Nothing that is done to an ISO changes it.
