@@ -12036,6 +12036,40 @@ def test_new_parse_unknown_system_use_round_trip():
 
     assert(out2.getvalue() == bytes(data))
 
+def test_new_parse_udf_anchor_crc_over_whole_sector():
+    # PS2 GT4 records its UDF anchors with a CRC that covers the rest of
+    # the sector, not just the 512 bytes of the anchor.  We only write the
+    # anchor itself, so the CRC we write has to stop there, or the anchors
+    # are not recognized when the ISO is opened again.
+    iso = pycdlib.PyCdlib()
+    iso.new(udf='2.60')
+    iso.add_fp(io.BytesIO(b'a'), 1, '/A.;1', udf_path='/a')
+    out = io.BytesIO()
+    iso.write_fp(out)
+    iso.close()
+
+    data = bytearray(out.getvalue())
+    for extent in (256, len(data) // 2048 - 1):
+        start = extent * 2048
+        tag = pycdlib.udf.UDFTag()
+        tag.parse(bytes(data[start:start + 2048]), extent)
+        tag.desc_crc_length = 2048 - 16
+        data[start:start + 16] = tag.record(bytes(data[start + 16:start + 2048]))
+
+    iso2 = pycdlib.PyCdlib()
+    iso2.open_fp(io.BytesIO(bytes(data)))
+    assert(len(iso2.udf_anchors) == 2)
+    assert(iso2.udf_anchors[0].desc_tag.desc_crc_length == 2048 - 16)
+    out2 = io.BytesIO()
+    iso2.write_fp(out2)
+    iso2.close()
+
+    iso3 = pycdlib.PyCdlib()
+    iso3.open_fp(io.BytesIO(out2.getvalue()))
+    assert(len(iso3.udf_anchors) == 2)
+    assert(iso3.udf_anchors[0].desc_tag.desc_crc_length == 512 - 16)
+    iso3.close()
+
 def test_new_udf_boot_descriptor_round_trip():
     # pycdlib never generates a UDF Boot Descriptor, but it must preserve
     # one it parses.  Splice a BOOT2 descriptor into the volume
