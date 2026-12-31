@@ -484,6 +484,28 @@ def _check_path_depth(iso_path):
         raise pycdlibexception.PyCdlibInvalidInput('Directory levels too deep (maximum is 7)')
 
 
+def _check_file_date(file_date):
+    # type: (float) -> None
+    """
+    An internal function to check that a user-supplied file date can be stored
+    in an ISO9660 directory record, so that a bad one is rejected before
+    anything is added to the ISO.
+
+    Args:
+        file_date: The date to check, in seconds since the epoch.
+    Returns:
+        Nothing.
+    """
+    try:
+        year = time.localtime(file_date).tm_year
+    except (ValueError, OverflowError, OSError) as e:
+        raise pycdlibexception.PyCdlibInvalidInput('file_date is not a valid time') from e
+
+    # The years since 1900 are stored in a single byte.
+    if not 1900 <= year <= 2155:
+        raise pycdlibexception.PyCdlibInvalidInput('The year of file_date must be between 1900 and 2155')
+
+
 def _yield_children(rec, rr):
     # type: (dr.DirectoryRecord, bool) -> Generator
     """
@@ -3703,9 +3725,9 @@ class PyCdlib:
             self._needs_reshuffle = True
 
     def _add_hard_link_to_inode(self, data_ino, length, file_mode,
-                                boot_catalog_old, creation_time,
-                                data_extent_offset_blocks=0, **kwargs):
-        # type: (Optional[inode.Inode], int, int, bool, Optional[float], int, Optional[str]) -> int
+                                boot_catalog_old, creation_time, file_date,
+                                data_extent_offset_blocks=0, /, **kwargs):
+        # type: (Optional[inode.Inode], int, int, bool, Optional[float], Optional[float], int, Optional[str]) -> int
         """
         Add a hard link to the ISO.  Hard links are alternate names for the
         same file contents that don't take up any additional space on the ISO.
@@ -3720,6 +3742,9 @@ class PyCdlib:
             length: The length of the old record to link against.
             file_mode: The file mode of the old record to link against.
             boot_catalog_old: Whether this is a link to an old boot catalog.
+            creation_time: Optional creation time for the new link.
+            file_date: Optional date for the new link, or None for the current
+                time.
             iso_new_path: The new path on the ISO9660 filesystem to link to.
             joliet_new_path: The new path on the Joliet filesystem to link to.
             rr_name: The Rock Ridge name to use for the new file if this is a
@@ -3786,7 +3811,8 @@ class PyCdlib:
             new_rec = dr.DirectoryRecord()
             new_rec.new_file(vd, length, new_name, new_parent,
                              vd.sequence_number(), rr, rr_name, xa, file_mode,
-                             time.time(), creation_time)
+                             time.time() if file_date is None else file_date,
+                             creation_time)
             new_rec.data_extent_offset = data_extent_offset_blocks
 
             # Only the continuation chunks of a multi-extent file share the
@@ -3810,13 +3836,31 @@ class PyCdlib:
                                                              self.logical_block_size)
             num_bytes_to_add += num_new_extents * self.logical_block_size
 
-            file_entry = self._new_udf_file_entry(udf_parent, creation_time)
+            # Laying out the ISO gives all UDF links to the same inode a single
+            # on-disk File Entry, and which of them gets written depends on
+            # where they are.  Make the new one match, so that the file keeps
+            # its format and dates.
+            linked_entry = None
+            if data_ino is not None:
+                for linked_rec, is_pvd_unused in data_ino.linked_records:
+                    if isinstance(linked_rec, udfmod.UDFFileEntry):
+                        linked_entry = linked_rec
+                        break
+
+            if linked_entry is not None:
+                file_entry = type(linked_entry)()
+            else:
+                file_entry = self._new_udf_file_entry(udf_parent, creation_time)
             if isinstance(file_entry, udfmod.UDFExtendedFileEntry):
                 file_entry.new(length, 'file', udf_parent,
-                               self.logical_block_size, creation_time)
+                               self.logical_block_size, creation_time,
+                               date_seconds=file_date)
             else:
                 file_entry.new(length, 'file', udf_parent,
-                               self.logical_block_size)
+                               self.logical_block_size,
+                               date_seconds=file_date)
+            if linked_entry is not None:
+                file_entry.copy_dates(linked_entry)
             file_ident.file_entry = file_entry
             file_entry.file_ident = file_ident
             if data_ino is None or data_ino.num_udf == 0:
@@ -3842,8 +3886,9 @@ class PyCdlib:
         return num_bytes_to_add
 
     def _add_hard_link_chunks(self, data_ino, length, file_mode,
-                              boot_catalog_old, creation_time, **kwargs):
-        # type: (Optional[inode.Inode], int, int, bool, Optional[float], Optional[str]) -> int
+                              boot_catalog_old, creation_time, file_date, /,
+                              **kwargs):
+        # type: (Optional[inode.Inode], int, int, bool, Optional[float], Optional[float], Optional[str]) -> int
         """
         Add a hard link to the ISO, splitting it into multi-extent chunks when
         the new path is on the ISO9660 or Joliet filesystem and the data is
@@ -3857,6 +3902,8 @@ class PyCdlib:
             file_mode: The file mode of the old record to link against.
             boot_catalog_old: Whether this is a link to an old boot catalog.
             creation_time: Optional creation time for the new link.
+            file_date: Optional date for the new link, or None for the current
+                time.
             kwargs: Exactly one of iso_new_path, joliet_new_path, or
                 udf_new_path, plus rr_name for a Rock Ridge iso_new_path.
         Returns:
@@ -3865,7 +3912,7 @@ class PyCdlib:
         if kwargs.get('udf_new_path') is not None:
             return self._add_hard_link_to_inode(data_ino, length, file_mode,
                                                 boot_catalog_old, creation_time,
-                                                0, **kwargs)
+                                                file_date, 0, **kwargs)
 
         # The maximum length representable in a single ISO9660 directory
         # record (taken from xorriso).  Files larger than this are split
@@ -3888,6 +3935,7 @@ class PyCdlib:
                                                              file_mode,
                                                              boot_catalog_old,
                                                              creation_time,
+                                                             file_date,
                                                              chunk_offset_blocks,
                                                              **kwargs)
             left -= thislen
@@ -3899,8 +3947,8 @@ class PyCdlib:
 
     def _add_fp(self, fp, length, manage_fp, iso_path, rr_name,
                 joliet_path, udf_path, file_mode, eltorito_catalog,
-                creation_time):
-        # type: (Optional[Union[BinaryIO, str]], int, bool, Optional[str], Optional[str], Optional[str], Optional[str], Optional[int], bool, Optional[float]) -> int
+                creation_time, file_date=None):
+        # type: (Optional[Union[BinaryIO, str]], int, bool, Optional[str], Optional[str], Optional[str], Optional[str], Optional[int], bool, Optional[float], Optional[float]) -> int
         """
         An internal method to add a file to the ISO.  If the ISO contains Rock
         Ridge, then a Rock Ridge name must be provided.  If the ISO contains
@@ -3925,6 +3973,9 @@ class PyCdlib:
                 default), the permissions from the original file are used.
             eltorito_catalog: Whether this entry represents an El Torito Boot
                 Catalog.
+            creation_time: Optional creation time for the new file.
+            file_date: Optional date for the new file, or None for the current
+                time.
         Returns:
             The number of bytes to add to the descriptors.
         """
@@ -3973,20 +4024,20 @@ class PyCdlib:
         if iso_path:
             num_bytes_to_add += self._add_hard_link_chunks(ino, length, fmode,
                                                            eltorito_catalog,
-                                                           creation_time,
+                                                           creation_time, file_date,
                                                            iso_new_path=iso_path,
                                                            rr_name=rr_name)
 
         if joliet_path:
             num_bytes_to_add += self._add_hard_link_chunks(ino, length, fmode,
                                                            eltorito_catalog,
-                                                           creation_time,
+                                                           creation_time, file_date,
                                                            joliet_new_path=joliet_path)
 
         if udf_path:
             num_bytes_to_add += self._add_hard_link_chunks(ino, length, fmode,
                                                            eltorito_catalog,
-                                                           creation_time,
+                                                           creation_time, file_date,
                                                            udf_new_path=udf_path)
 
         # Track the Inode after all linked records have been created so that
@@ -5235,8 +5286,9 @@ class PyCdlib:
         self._write_fp(outfp, blocksize, progress_cb, progress_opaque)
 
     def add_fp(self, fp, length, iso_path=None, rr_name=None, joliet_path=None,
-               file_mode=None, udf_path=None, creation_time=None):
-        # type: (BinaryIO, int, Optional[str], Optional[str], Optional[str], Optional[int], Optional[str], Optional[float]) -> None
+               file_mode=None, udf_path=None, creation_time=None,
+               file_date=None):
+        # type: (BinaryIO, int, Optional[str], Optional[str], Optional[str], Optional[int], Optional[str], Optional[float], Optional[float]) -> None
         """
         Add a file to the ISO.  If the ISO is a Rock Ridge one, then a Rock
         Ridge name must also be provided.  If the ISO is a Joliet one, then a
@@ -5263,6 +5315,13 @@ class PyCdlib:
                 creation-time field, so when supplied this value
                 requires that at least one of iso_path (with Rock
                 Ridge enabled) or udf_path is also supplied.
+            file_date: Optional date for the file, in seconds since the epoch,
+                to use instead of the current time.  Stored as the ISO9660
+                and Joliet recording date, and as the access, modification,
+                and attribute change times on Rock Ridge and UDF.  A UDF
+                Extended File Entry also uses it as the creation time if
+                creation_time is not supplied.  The year must be between
+                1900 and 2155, the range an ISO9660 recording date can hold.
         Returns:
             Nothing.
         """
@@ -5276,15 +5335,19 @@ class PyCdlib:
             raise pycdlibexception.PyCdlibInvalidInput(
                 'creation_time can only be stored on a Rock Ridge iso_path or a udf_path')
 
+        if file_date is not None:
+            _check_file_date(file_date)
+
         num_bytes_to_add = self._add_fp(fp, length, False, iso_path, rr_name,
                                         joliet_path, udf_path, file_mode, False,
-                                        creation_time)
+                                        creation_time, file_date)
 
         self._finish_add(0, num_bytes_to_add)
 
     def add_file(self, filename, iso_path=None, rr_name=None, joliet_path=None,
-                 file_mode=None, udf_path=None, creation_time=None):
-        # type: (str, Optional[str], Optional[str], Optional[str], Optional[int], Optional[str], Optional[float]) -> None
+                 file_mode=None, udf_path=None, creation_time=None,
+                 file_date=None):
+        # type: (str, Optional[str], Optional[str], Optional[str], Optional[int], Optional[str], Optional[float], Optional[float]) -> None
         """
         Add a file to the ISO.  If the ISO is a Rock Ridge one, then a Rock
         Ridge name must also be provided.  If the ISO is a Joliet one, then a
@@ -5302,6 +5365,9 @@ class PyCdlib:
             udf_path: The UDF absolute path to the file destination on the ISO.
             creation_time: Optional creation time, in seconds since the epoch.
                 See :meth:`add_fp` for storage rules.
+            file_date: Optional date for the file, in seconds since the epoch,
+                to use instead of the current time.  See :meth:`add_fp` for
+                storage rules.
         Returns:
             Nothing.
         """
@@ -5312,10 +5378,13 @@ class PyCdlib:
             raise pycdlibexception.PyCdlibInvalidInput(
                 'creation_time can only be stored on a Rock Ridge iso_path or a udf_path')
 
+        if file_date is not None:
+            _check_file_date(file_date)
+
         num_bytes_to_add = self._add_fp(filename, os.stat(filename).st_size,
                                         True, iso_path, rr_name, joliet_path,
                                         udf_path, file_mode, False,
-                                        creation_time)
+                                        creation_time, file_date)
 
         self._finish_add(0, num_bytes_to_add)
 
@@ -5627,7 +5696,7 @@ class PyCdlib:
         num_bytes_to_add = self._add_hard_link_chunks(old_rec.inode,
                                                       old_rec.get_data_length(),
                                                       fmode, boot_catalog_old,
-                                                      creation_time,
+                                                      creation_time, None,
                                                       **kwargs)
 
         self._finish_add(0, num_bytes_to_add)
