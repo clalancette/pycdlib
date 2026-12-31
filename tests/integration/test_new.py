@@ -12923,6 +12923,8 @@ def test_new_udf_hard_link_keeps_dates(set_tz, new_path, creation_time):
     iso.add_fp(io.BytesIO(b'foo\n'), 4, udf_path='/foodir/foo',
                creation_time=creation_time, file_date=1234567890.0)
     iso.add_hard_link(udf_old_path='/foodir/foo', udf_new_path=new_path)
+    # The dates are equal, but not the same objects.
+    assert(iso.get_record(udf_path=new_path).mod_time is not iso.get_record(udf_path='/foodir/foo').mod_time)
     out = io.BytesIO()
     iso.write_fp(out)
     iso.close()

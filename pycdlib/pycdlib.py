@@ -3836,9 +3836,10 @@ class PyCdlib:
                                                              self.logical_block_size)
             num_bytes_to_add += num_new_extents * self.logical_block_size
 
-            # All UDF links to the same inode share a single on-disk File Entry,
-            # and which of them gets written depends on where they are.  Make
-            # the new one match, so that the file keeps its format and dates.
+            # Laying out the ISO gives all UDF links to the same inode a single
+            # on-disk File Entry, and which of them gets written depends on
+            # where they are.  Make the new one match, so that the file keeps
+            # its format and dates.
             linked_entry = None
             if data_ino is not None:
                 for linked_rec, is_pvd_unused in data_ino.linked_records:

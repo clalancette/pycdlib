@@ -17,6 +17,7 @@
 """Classes to support UDF."""
 
 import binascii
+import copy
 import io
 import logging
 import random
@@ -3918,9 +3919,9 @@ class UDFFileEntry:
         if not self._initialized:
             raise pycdlibexception.PyCdlibInternalError('UDF File Entry not initialized')
 
-        self.access_time = other.access_time
-        self.mod_time = other.mod_time
-        self.attr_time = other.attr_time
+        self.access_time = copy.copy(other.access_time)
+        self.mod_time = copy.copy(other.mod_time)
+        self.attr_time = copy.copy(other.attr_time)
 
     def set_extent_location(self, new_location, tag_location):
         # type: (int, int) -> None
@@ -5428,7 +5429,7 @@ class UDFExtendedFileEntry(UDFFileEntry):
         """
         UDFFileEntry.copy_dates(self, other)
         if isinstance(other, UDFExtendedFileEntry):
-            self.creation_time = other.creation_time
+            self.creation_time = copy.copy(other.creation_time)
 
     def _set_info_len(self, length, logical_block_size):
         # type: (int, int) -> None
