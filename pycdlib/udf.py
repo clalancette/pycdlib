@@ -29,7 +29,7 @@ from pycdlib import utils
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from typing import Dict, List, Optional, Tuple, Type, Union  # noqa: F401
+    from typing import Dict, List, Optional, Tuple, Union  # noqa: F401
     # NOTE: this import has to be here to avoid circular deps
     from pycdlib import inode  # noqa: F401
 
@@ -627,8 +627,14 @@ class UDFTag:
         if not self._initialized:
             raise pycdlibexception.PyCdlibInternalError('UDF Descriptor Tag not initialized')
 
+        # A tag we parsed keeps the CRC length it had, since some descriptors
+        # are recorded with a CRC over only the first part of them.  It can
+        # also be longer than the descriptor, with the CRC running on over
+        # the rest of the sector (PS2 GT4 does this for its anchors).  We
+        # only write the descriptor itself, so that is as far as the CRC can
+        # go.
         crc_byte_len = len(crc_bytes)
-        if self.desc_crc_length >= 0:
+        if 0 <= self.desc_crc_length < crc_byte_len:
             crc_byte_len = self.desc_crc_length
 
         # We need to compute the checksum, but we'll do that by first creating
@@ -3934,6 +3940,23 @@ class UDFFileEntry:
         self.desc_tag.tag_location = tag_location
         self.unique_id = new_location
 
+    def _set_info_len(self, length, logical_block_size):
+        # type: (int, int) -> None
+        """
+        Set the Information Length of this UDF File Entry, along with the
+        other fields that follow from it.
+
+        Args:
+            length: The new Information Length.
+            logical_block_size: The logical block size to use.
+        Returns:
+            Nothing.
+        """
+        self.info_len = length
+        # Data embedded in the File Entry (type 3) uses no logical blocks.
+        if (self.icb_tag.flags & 0x7) != 3:
+            self.log_block_recorded = utils.ceiling_div(length, logical_block_size)
+
     def add_file_ident_desc(self, new_fi_desc, logical_block_size):
         # type: (UDFFileIdentifierDescriptor, int) -> int
         """
@@ -3959,7 +3982,7 @@ class UDFFileEntry:
 
         self.fi_descs[new_fi_desc.fi] = new_fi_desc
 
-        num_bytes_to_add = UDFFileIdentifierDescriptor.length(len(new_fi_desc.fi))
+        num_bytes_to_add = new_fi_desc.length()
 
         old_num_extents = 0
         # If info_len is 0, then this is a brand-new File Entry, and thus the
@@ -3967,10 +3990,8 @@ class UDFFileEntry:
         if self.info_len > 0:
             old_num_extents = utils.ceiling_div(self.info_len, logical_block_size)
 
-        self.info_len += num_bytes_to_add
+        self._set_info_len(self.info_len + num_bytes_to_add, logical_block_size)
         new_num_extents = utils.ceiling_div(self.info_len, logical_block_size)
-
-        self.log_block_recorded = new_num_extents
 
         self.alloc_descs[0].extent_length = self.info_len
         if new_fi_desc.is_dir():
@@ -4004,7 +4025,7 @@ class UDFFileEntry:
             self.file_link_count -= 1
 
         old_num_extents = utils.ceiling_div(self.info_len, logical_block_size)
-        self.info_len -= UDFFileIdentifierDescriptor.length(len(this_desc.fi))
+        self._set_info_len(self.info_len - this_desc.length(), logical_block_size)
         new_num_extents = utils.ceiling_div(self.info_len, logical_block_size)
         self.alloc_descs[0].extent_length = self.info_len
 
@@ -4085,12 +4106,15 @@ class UDFFileEntry:
                 index += 1
                 len_left -= this_len
 
-            self.alloc_descs = self.alloc_descs[:alloc_descs_needed]
+            if alloc_descs_needed != len(self.alloc_descs):
+                # With fewer descriptors this File Entry is shorter than it
+                # was, so the length that the tag CRC covered when it was
+                # parsed no longer applies.
+                self.alloc_descs = self.alloc_descs[:alloc_descs_needed]
+                self.desc_tag.desc_crc_length = -1
 
-        self.info_len = length
-        # Data embedded in the File Entry (type 3) uses no logical blocks.
-        if (self.icb_tag.flags & 0x7) != 3:
-            self.log_block_recorded = utils.ceiling_div(length, 2048)
+        # UDF is only supported with a logical block size of 2048.
+        self._set_info_len(length, 2048)
 
     def is_file(self):
         # type: () -> bool
@@ -4201,7 +4225,37 @@ class UDFFileEntry:
         if not self._initialized:
             raise pycdlibexception.PyCdlibInternalError('UDF File Entry not initialized')
 
+        # The File Identifiers are keyed by name.  Two with the same name are
+        # not allowed anyway (ECMA-167, Part 4, 8.6 and UDF 2.60, 2.3.4.6),
+        # and the second one would replace the first one here.
+        if file_ident.fi in self.fi_descs:
+            raise pycdlibexception.PyCdlibInvalidISO('More than one UDF File Identifier with the same name in a directory')
+
         self.fi_descs[file_ident.fi] = file_ident
+
+    def forget_deleted_file_ident_desc(self, length, alloc_desc, logical_block_size):
+        # type: (int, Union[UDFShortAD, UDFLongAD, UDFInlineAD], int) -> None
+        """
+        Stop accounting for a UDF File Identifier Descriptor that was parsed
+        out of this directory, but is marked as deleted.  It is not tracked,
+        so this directory gets shorter by the length of it, and it is gone
+        the next time that this directory is written out.
+
+        Args:
+            length: The length of the deleted UDF File Identifier Descriptor.
+            alloc_desc: The Allocation Descriptor of the extent it was read from.
+            logical_block_size: The logical block size to use.
+        Returns:
+            Nothing.
+        """
+        if not self._initialized:
+            raise pycdlibexception.PyCdlibInternalError('UDF File Entry not initialized')
+
+        if length > self.info_len:
+            raise pycdlibexception.PyCdlibInvalidISO('UDF directory is shorter than the File Identifiers in it')
+
+        self._set_info_len(self.info_len - length, logical_block_size)
+        alloc_desc.extent_length -= length
 
     def is_dot(self):
         # type: () -> bool
@@ -4253,23 +4307,21 @@ class UDFFileIdentifierDescriptor:
         self.parent = None  # type: Optional[UDFFileEntry]
         self.new_extent_loc = -1
 
-    @classmethod
-    def length(cls, namelen):
-        # type: (Type[UDFFileIdentifierDescriptor], int) -> int
+    def length(self):
+        # type: () -> int
         """
-        A class method to calculate the size this UDFFileIdentifierDescriptor
-        would take up.
+        Calculate the size that this UDF File Identifier Descriptor takes up
+        when it is recorded, including any Implementation Use that it has
+        and the padding at the end.
 
-        Args:
-            cls: The class to use (always UDFFileIdentifierDescriptor).
-            namelen: The length of the name.
         Returns:
-            The length that the UDFFileIdentifierDescriptor would take up.
+            The length of this UDF File Identifier Descriptor in bytes.
         """
-        if namelen > 0:
-            namelen += 1
-        to_add = cls._FMT_SIZE + namelen
-        return to_add + UDFFileIdentifierDescriptor.pad(to_add)
+        if not self._initialized:
+            raise pycdlibexception.PyCdlibInternalError('UDF File Identifier Descriptor not initialized')
+
+        unpadded = self._FMT_SIZE + self.len_impl_use + self.len_fi
+        return unpadded + UDFFileIdentifierDescriptor.pad(unpadded)
 
     @staticmethod
     def pad(val):
@@ -4287,8 +4339,8 @@ class UDFFileIdentifierDescriptor:
         """
         return (4 * ((val + 3) // 4)) - val
 
-    def parse(self, data, extent, desc_tag, parent):
-        # type: (bytes, int, UDFTag, UDFFileEntry) -> int
+    def parse(self, data, extent, desc_tag, parent, leave_out_deleted):
+        # type: (bytes, int, UDFTag, UDFFileEntry, bool) -> int
         """
         Parse the passed in data into a UDF File Identifier Descriptor.
 
@@ -4297,6 +4349,9 @@ class UDFFileIdentifierDescriptor:
             extent: The extent that this descriptor currently lives at.
             desc_tag: A UDFTag object that represents the Descriptor Tag.
             parent: The UDF File Entry representing the parent.
+            leave_out_deleted: Whether the caller is going to leave this
+                descriptor out if it is marked as deleted, in which case
+                the name of a deleted one is not looked at.
         Returns:
             The number of bytes this descriptor consumed.
         """
@@ -4312,7 +4367,16 @@ class UDFFileIdentifierDescriptor:
         if len(data) < self._FMT_SIZE + self.len_impl_use + self.len_fi:
             raise pycdlibexception.PyCdlibInvalidISO('Not enough bytes for UDF File Identifier Descriptor')
 
-        if not self.file_characteristics & 0x8 and self.len_fi < 1:
+        # A deleted File Identifier does not name anything.  Its compression
+        # ID is 254 or 255 if whatever deleted it followed UDF 2.60,
+        # 2.3.4.2.1, which also says that such a name is to be considered
+        # empty, so there is no name to look at.  That only goes for one that
+        # the caller is leaving out; one that it keeps is treated like a
+        # File Identifier that is not deleted.
+        left_out = leave_out_deleted and self.file_characteristics & 0x4
+        named = not self.file_characteristics & 0x8 and not left_out
+
+        if named and self.len_fi < 1:
             # The File Identifier of a non-parent starts with a one-byte
             # compression ID, so it can never be empty.
             raise pycdlibexception.PyCdlibInvalidISO('UDF File Identifier Descriptor has an empty File Identifier')
@@ -4341,7 +4405,7 @@ class UDFFileIdentifierDescriptor:
         # an 8-bit or 16-bit encoded string; this corresponds to whether we
         # encode with 'latin-1' or with 'utf-16_be'.  We save that off because
         # we have to write the correct thing out when we record.
-        if not self.isparent:
+        if named:
             encoding = data[start]
             if encoding == 0x08:
                 self.encoding = 'latin-1'
@@ -4373,6 +4437,19 @@ class UDFFileIdentifierDescriptor:
         if not self._initialized:
             raise pycdlibexception.PyCdlibInternalError('UDF File Identifier Descriptor not initialized')
         return self.isdir
+
+    def is_deleted(self):
+        # type: () -> bool
+        """
+        Determine if this File Identifier is marked as deleted.  One that is
+        still takes up space in its directory, but does not name anything.
+
+        Returns:
+            True if this File Identifier is marked as deleted, False otherwise.
+        """
+        if not self._initialized:
+            raise pycdlibexception.PyCdlibInternalError('UDF File Identifier Descriptor not initialized')
+        return bool(self.file_characteristics & 0x4)
 
     def is_parent(self):
         # type: () -> bool
@@ -5353,20 +5430,24 @@ class UDFExtendedFileEntry(UDFFileEntry):
         if isinstance(other, UDFExtendedFileEntry):
             self.creation_time = other.creation_time
 
-    def set_data_length(self, length):
-        # type: (int) -> None
+    def _set_info_len(self, length, logical_block_size):
+        # type: (int, int) -> None
         """
-        Set the length of the data that this UDF Extended File Entry points to.
+        Set the Information Length of this UDF Extended File Entry, along
+        with the other fields that follow from it.
 
         Args:
-            length: The new length for the data.
+            length: The new Information Length.
+            logical_block_size: The logical block size to use.
         Returns:
             Nothing.
         """
-        old_len = self.get_data_length()
-        UDFFileEntry.set_data_length(self, length)
-        # The object size also counts any named streams, which don't change.
-        self.obj_size += length - old_len
+        # The Object Size is the Information Length plus the length of any
+        # named streams (ECMA-167, Part 4, 14.17.11), so move it by the same
+        # amount.  It can never be less than the Information Length, though,
+        # which also puts right an Object Size that was recorded too small.
+        self.obj_size = max(self.obj_size + length - self.info_len, length)
+        UDFFileEntry._set_info_len(self, length, logical_block_size)
 
 
 def symlink_to_bytes(symlink_target):
@@ -5512,10 +5593,6 @@ class UDFDescriptorSequence:
             pvd.set_extent_location(current_extent)
             current_extent += 1
 
-        if self.desc_pointer.initialized:
-            self.desc_pointer.set_extent_location(current_extent)
-            current_extent += 1
-
         for impl_use in self.impl_use:
             impl_use.set_extent_location(current_extent)
             current_extent += 1
@@ -5530,6 +5607,14 @@ class UDFDescriptorSequence:
 
         for unallocated_space in self.unallocated_space:
             unallocated_space.set_extent_location(current_extent)
+            current_extent += 1
+
+        # A Volume Descriptor Pointer ends the descriptors in this extent
+        # (ECMA-167, Part 3, 8.4.2), just like a Terminating Descriptor does,
+        # so it has to come after all of the other descriptors.  Parsing stops
+        # at whichever of the two it sees first, so at most one is initialized.
+        if self.desc_pointer.initialized:
+            self.desc_pointer.set_extent_location(current_extent)
             current_extent += 1
 
         if self.terminator.initialized:
@@ -5554,13 +5639,23 @@ def parse_udf_vol_descs(vd_data, extent, logical_block_size):
     # and since some of the entries may be missing, we parse the Descriptor
     # Tag (the first 16 bytes) to find out what kind of descriptor it is,
     # then construct the correct type based on that.  We keep going until we
-    # see a Terminating Descriptor.
+    # see a Terminating Descriptor, a Volume Descriptor Pointer, an unrecorded
+    # sector, or the end of the extent.
 
     descs = UDFDescriptorSequence()
     offset = 0
     current_extent = extent
     done = False
-    while not done:
+    # ECMA-167, Part 3, 8.4.2 says that the end of the extent ends the
+    # sequence, even if nothing else did before that.
+    while not done and offset < len(vd_data):
+        tag_data = vd_data[offset:offset + UDFTag._FMT_SIZE]
+        if len(tag_data) == UDFTag._FMT_SIZE and not any(tag_data):
+            # ECMA-167, Part 3, 8.4.2 says that an unrecorded logical sector
+            # ends the sequence.  That has to be checked before parsing the
+            # tag, since an all-zero tag is not a valid one.
+            break
+
         desc_tag = UDFTag()
         desc_tag.parse(vd_data[offset:], current_extent)
         if desc_tag.tag_ident == 1:
@@ -5593,9 +5688,6 @@ def parse_udf_vol_descs(vd_data, extent, logical_block_size):
             descs.append_to_list('unallocated_space', unallocated_space)
         elif desc_tag.tag_ident == 8:
             descs.terminator.parse(current_extent, desc_tag)
-            done = True
-        elif desc_tag.tag_ident == 0:
-            # This would be an unrecorded sector, so we are done.
             done = True
         else:
             raise pycdlibexception.PyCdlibInvalidISO('UDF Tag identifier not %d' % (desc_tag.tag_ident))
@@ -5751,8 +5843,9 @@ def parse_file_entry(icbdata, abs_file_entry_extent, icb_log_block_num, parent):
     return file_entry
 
 
-def parse_file_ident(data, current_extent, part_start, udf_file_entry):
-    # type: (bytes, int, int, UDFFileEntry) -> Tuple[UDFFileIdentifierDescriptor, int]
+def parse_file_ident(data, current_extent, part_start, udf_file_entry,
+                     leave_out_deleted):
+    # type: (bytes, int, int, UDFFileEntry, bool) -> Tuple[UDFFileIdentifierDescriptor, int]
     """
     An internal method to parse a single UDF File Identifier and return the
     corresponding object.
@@ -5763,6 +5856,8 @@ def parse_file_ident(data, current_extent, part_start, udf_file_entry):
         part_start: The start of the logical partition.
         udf_file_entry: The UDF File Entry that corresponds with this File
             Identifier.
+        leave_out_deleted: Whether the caller is going to leave this File
+            Identifier out if it is marked as deleted.
     Returns:
         A tuple where the first item is a UDFFileIdentifierDescriptor, and the
         second item is the number of bytes the descriptor consumed.
@@ -5772,6 +5867,7 @@ def parse_file_ident(data, current_extent, part_start, udf_file_entry):
     if desc_tag.tag_ident != 257:
         raise pycdlibexception.PyCdlibInvalidISO('UDF File Identifier Tag identifier not 257')
     file_ident = UDFFileIdentifierDescriptor()
-    bytes_forward = file_ident.parse(data, current_extent, desc_tag, udf_file_entry)
+    bytes_forward = file_ident.parse(data, current_extent, desc_tag,
+                                     udf_file_entry, leave_out_deleted)
 
     return file_ident, bytes_forward

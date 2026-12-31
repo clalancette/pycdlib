@@ -609,6 +609,12 @@ def _find_dr_record_by_name(vd, path, encoding):
             else:
                 hi = mid
         index = lo
+        # An Associated File has the same name as the file it goes with, and
+        # its record comes first (ECMA-119, 9.3).  A path always means the
+        # file itself, so it never finds an Associated File (ECMA-119, 13.2
+        # says they do not have to be made available).
+        while index != len(thelist) and thelist[index].file_ident == currpath and thelist[index].is_associated_file():
+            index += 1
         if index != len(thelist) and thelist[index].file_ident == currpath:
             child = thelist[index]
 
@@ -901,10 +907,15 @@ class PyCdlib:
             # The bisect leaves index == len(thelist) when currpath sorts after
             # every entry, so the bounds check has to happen before the
             # subscript (compare _find_dr_record_by_name, which does the same).
-            if index != len(thelist):
+            # As in _find_dr_record_by_name, a path never finds an Associated
+            # File, so step over any that have this name.
+            while child is None and index != len(thelist):
                 tmpchild = thelist[index]
-                if tmpchild.rock_ridge is not None and tmpchild.rock_ridge.name() == currpath:
-                    child = thelist[index]
+                if tmpchild.rock_ridge is None or tmpchild.rock_ridge.name() != currpath:
+                    break
+                if not tmpchild.is_associated_file():
+                    child = tmpchild
+                index += 1
 
             if child is None:
                 # We failed to find this component of the path, so break out of
@@ -1434,11 +1445,12 @@ class PyCdlib:
                                                       lastbyte)
 
                 # The PX record could be in the continuation blob, so the
-                # continuation is relevant to determine the actual Rock
-                # Ridge version.
+                # version that the record has once the continuation has been
+                # parsed is the one to go by.  It can be lower than the one
+                # the directory record gave on its own.
                 rr_ce = self._follow_rock_ridge_ce_chain(new_record,
                                                          iso_file_length)
-                self._set_rock_ridge(max(rr, rr_ce))
+                self._set_rock_ridge(rr_ce or rr)
 
                 if not saw_rrip_er and new_record.rock_ridge is not None:
                     er = new_record.rock_ridge.dr_entries.er_record
@@ -1739,7 +1751,7 @@ class PyCdlib:
                         udf_file_entries.append((d.file_entry, d))
                     else:
                         udf_file_assign_list.append((d.file_entry, d))
-                offset += udfmod.UDFFileIdentifierDescriptor.length(len(d.fi))
+                offset += d.length()
 
             if offset > self.logical_block_size:
                 current_extent += 1
@@ -2100,6 +2112,18 @@ class PyCdlib:
                 self.joliet_vd.space_size = new_space_size
             if self.enhanced_vd is not None:
                 self.enhanced_vd.space_size = new_space_size
+
+            # The UDF partition is everything from its start up to that
+            # anchor.  Its length is kept up as things are added and
+            # removed, but not everything that makes it shorter goes
+            # through there: the deleted File Identifiers that are left
+            # out when an ISO is opened, and the File Entries that only
+            # they pointed at, are just not laid out again.
+            part_length = current_extent - part_start
+            self.udf_main_descs.partitions[0].part_length = part_length
+            self.udf_reserve_descs.partitions[0].part_length = part_length
+            if self.udf_logical_volume_integrity is not None:
+                self.udf_logical_volume_integrity.size_tables[0] = part_length
 
         if current_extent > self.pvd.space_size:
             raise pycdlibexception.PyCdlibInternalError('Assigned an extent beyond the ISO (%d > %d)' % (current_extent, self.pvd.space_size))
@@ -2524,6 +2548,15 @@ class PyCdlib:
         # Parse the Main Volume Descriptor Sequence.
         self.udf_main_descs = self._parse_udf_vol_descs(self.udf_anchors[0].main_vd)
 
+        # The rest of the code needs to know where the partition starts and
+        # where the Logical Volume Integrity Sequence is, and it gets both
+        # from the main sequence.
+        if not self.udf_main_descs.partitions:
+            raise pycdlibexception.PyCdlibInvalidISO('At least one UDF Partition Volume Descriptor required')
+
+        if not self.udf_main_descs.logical_volumes:
+            raise pycdlibexception.PyCdlibInvalidISO('At least one UDF Logical Volume Descriptor required')
+
         # ECMA-167, Part 3, 8.4.2 and 8.4.2.2 says that the anchors *may*
         # identify a reserve volume descriptor sequence.  10.2.3 says that
         # a reserve volume sequence is identified if the length is > 0.
@@ -2600,19 +2633,48 @@ class PyCdlib:
             if udf_file_entry is None:
                 continue
 
+            # A deleted File Identifier is left in its directory so that the
+            # rest of the directory does not have to be rewritten.  It does
+            # not name anything, and may have the same name as one that is
+            # not deleted (UDF 2.60, 2.3.4.2.1), so leave it out.  That
+            # moves the entries after it up, though, and a directory that is
+            # in more than one extent is not written back out as it was, so
+            # the deleted entries of one of those stay where they are.
+            leave_out_deleted = len(udf_file_entry.alloc_descs) == 1
+
             for desc in udf_file_entry.alloc_descs:
                 abs_file_ident_extent = part_start + desc.log_block_num
                 self._seek_to_extent(abs_file_ident_extent)
                 self._cdfp.seek(desc.offset, 1)
                 data = self._read_clamped(desc.extent_length, iso_file_length)
                 offset = 0
+                deleted_len = 0
                 while offset < len(data):
                     current_extent = (abs_file_ident_extent * self.logical_block_size + offset) // self.logical_block_size
 
                     file_ident, bytes_forward = udfmod.parse_file_ident(data[offset:],
                                                                         current_extent,
                                                                         part_start,
-                                                                        udf_file_entry)
+                                                                        udf_file_entry,
+                                                                        leave_out_deleted)
+
+                    if leave_out_deleted and file_ident.is_deleted() and not file_ident.is_parent():
+                        # The parent is always needed, deleted or not.
+                        udf_file_entry.forget_deleted_file_ident_desc(bytes_forward, desc,
+                                                                      self.logical_block_size)
+                        deleted_len += bytes_forward
+                        offset += bytes_forward
+                        continue
+
+                    if deleted_len > 0:
+                        # The File Identifiers are written out one after the
+                        # other, so this one moves up by the length of the
+                        # deleted ones before it, which may put it in an
+                        # earlier block.
+                        current_extent = (abs_file_ident_extent * self.logical_block_size + offset - deleted_len) // self.logical_block_size
+                        file_ident.set_extent_location(current_extent,
+                                                       current_extent - part_start)
+
                     offset += bytes_forward
 
                     if file_ident.is_parent():
@@ -3109,8 +3171,13 @@ class PyCdlib:
             start = outfp.tell()
             outfp.write(data)
             end = outfp.tell()
-            if end > self.pvd.space_size * self.logical_block_size:
-                raise pycdlibexception.PyCdlibInternalError('Wrote past the end of the ISO! (%d > %d)' % (end, self.pvd.space_size * self.logical_block_size))
+            # The last UDF anchor of an ISO we parsed can be beyond the end
+            # of the volume; see the padding at the end of _write_fp().
+            last_extent = self.pvd.space_size
+            if self.udf_anchors:
+                last_extent = max(last_extent, self.udf_anchors[-1].extent_location() + 1)
+            if end > last_extent * self.logical_block_size:
+                raise pycdlibexception.PyCdlibInternalError('Wrote past the end of the ISO! (%d > %d)' % (end, last_extent * self.logical_block_size))
 
             if enable_overwrite_check:
                 bisect.insort_left(self._write_check_list, self._WriteRange(start, end - 1))
@@ -3482,7 +3549,12 @@ class PyCdlib:
                 self._outfp_write_with_check(outfp, rec)
                 progress.call(len(rec))
 
-            written_file_entry_inodes = set()
+            # A hard link is another File Identifier for the same File Entry,
+            # so a File Entry can come up here more than once.  File Entries
+            # that only share their data are another matter: each of those
+            # is at a location of its own, and all of them have to be
+            # written.  So go by where the File Entry is.
+            written_file_entry_extents = set()  # type: Set[int]
             udf_file_entries = collections.deque([(self.udf_root, True)])  # type: Deque[Tuple[Optional[udfmod.UDFFileEntry], bool]]
             while udf_file_entries:
                 udf_file_entry, isdir = udf_file_entries.popleft()
@@ -3490,12 +3562,12 @@ class PyCdlib:
                 if udf_file_entry is None:
                     continue
 
-                if udf_file_entry.inode is None or not id(udf_file_entry.inode) in written_file_entry_inodes:
+                if udf_file_entry.extent_location() not in written_file_entry_extents:
                     outfp.seek(udf_file_entry.extent_location() * self.logical_block_size)
                     rec = udf_file_entry.record()
                     self._outfp_write_with_check(outfp, rec)
                     progress.call(len(rec))
-                    written_file_entry_inodes.add(id(udf_file_entry.inode))
+                    written_file_entry_extents.add(udf_file_entry.extent_location())
 
                 if isdir:
                     # fi_descs is an insertion-ordered dict; the first entry
@@ -3523,9 +3595,17 @@ class PyCdlib:
         # written is shorter than a full logical block size.  Not all file-like
         # objects support truncate() to grow a file, so do it the old-fashioned
         # way by seeking to end - 1 and writing a padding '\x00' byte.
+        #
+        # What we wrote can also go past the size of the volume: an ISO we
+        # parsed may have its last UDF anchor at the end of the file, beyond
+        # the space the PVD claims (PS2 GT4, which has a second volume
+        # there).  In that case pad out the logical block that was written
+        # last, so that the anchor is still in the last block of the file.
         outfp.seek(0, os.SEEK_END)
-        total_size = self.pvd.space_size * self.logical_block_size
-        if outfp.tell() != total_size:
+        end = outfp.tell()
+        total_size = max(self.pvd.space_size * self.logical_block_size,
+                         end + (-end % self.logical_block_size))
+        if end != total_size:
             outfp.seek(total_size - 1)
             outfp.write(b'\x00')
 
@@ -3981,6 +4061,18 @@ class PyCdlib:
 
         num_bytes_to_remove = 0
 
+        # An Associated File only means something next to the file that it
+        # goes with, and no path finds it, so it goes when that file does.
+        # Its records have the same name and come right before this one
+        # (ECMA-119, 9.3).
+        if rec.parent is not None and not rec.is_associated_file():
+            siblings = rec.parent.children
+            first = rec.index_in_parent
+            while siblings[first - 1].file_ident == rec.file_ident and siblings[first - 1].is_associated_file():
+                first -= 1
+            while siblings[first] is not rec:
+                num_bytes_to_remove += self._rm_dr_link(siblings[first])
+
         done = False
         while not done:
             num_bytes_to_remove += self._remove_child_from_dr(rec,
@@ -4143,20 +4235,21 @@ class PyCdlib:
 
         return num_bytes_to_add
 
-    def _rm_joliet_dir(self, joliet_path):
-        # type: (bytes) -> int
+    def _rm_joliet_dir(self, joliet_child):
+        # type: (dr.DirectoryRecord) -> int
         """
-        An internal method to remove a directory from the Joliet portion of the ISO.
+        An internal method to remove a directory from the Joliet portion of the
+        ISO.  The caller must already have checked that the record is an empty
+        directory that is not the root.
 
         Args:
-            joliet_path: The Joliet directory to remove.
+            joliet_child: The directory record of the Joliet directory to remove.
         Returns:
             The number of bytes to remove from the ISO for this Joliet directory.
         """
         if self.joliet_vd is None:
             raise pycdlibexception.PyCdlibInternalError('Tried to remove joliet dir from non-Joliet ISO')
 
-        joliet_child = self._find_joliet_record(joliet_path)
         num_bytes_to_remove = joliet_child.get_data_length()
         num_bytes_to_remove += self._remove_child_from_dr(joliet_child,
                                                           joliet_child.index_in_parent)
@@ -4279,8 +4372,7 @@ class PyCdlib:
         num_bytes_to_remove = 0
 
         if child.inode is None:
-            num_bytes_to_remove += self._remove_child_from_dr(child,
-                                                              child.index_in_parent)
+            num_bytes_to_remove += self._rm_dr_link(child)
         else:
             self._check_inode_against_eltorito(child.inode)
             while child.inode.linked_records:
@@ -5339,110 +5431,9 @@ class PyCdlib:
         # Local import to avoid a circular import at module load time:
         # inplaceeditor.py imports PyCdlib from this module.
         from pycdlib.inplaceeditor import _do_modify_file_in_place  # pylint: disable=import-outside-toplevel
-        _do_modify_file_in_place(self, fp, length, iso_path=iso_path,
-                                 rr_path=rr_path, joliet_path=joliet_path,
-                                 udf_path=udf_path)
-
-    def _rewrite_dir_record_extent(self, parent):
-        # type: (dr.DirectoryRecord) -> None
-        """
-        Rewrite all of `parent`'s child directory records to disk in the
-        order pycdlib holds them in memory.  Used by modify_file_in_place
-        to avoid relying on per-record offsets that may be wrong if the
-        on-disk order doesn't match pycdlib's sorted order (issue #122).
-
-        This function owns the bytes from the start of the parent's
-        first extent through parent.data_length.  Any byte in that
-        range that the new in-memory layout does not cover with a
-        record is zero-padded so that the on-disk parser (which expects
-        either a directory record or a zero byte followed by all-zero
-        padding to the end of the data block) does not fall off the
-        rails on stale bytes from a previous on-disk layout.
-
-        Everything this function emits -- records, inter-extent padding,
-        and the trailing pad -- is one contiguous run of bytes starting
-        at the parent's first extent, so it is assembled in memory and
-        committed with a single seek and a single write.  Writing each
-        record individually costs a seek and a write per child, which
-        makes an in-place edit of a large directory dominated by
-        syscalls (a 4000-child directory took ~4000 of each per edit).
-
-        Args:
-            parent: The parent DirectoryRecord whose children should be
-                written out to disk.
-        Returns:
-            Nothing.
-        """
-        lbs = self.logical_block_size
-        first_extent = parent.extent_location()
-        dir_extent = first_extent
-        offset_in_extent = 0
-        parts = []  # type: List[bytes]
-        for ch in parent.children:
-            recstr = ch.record()
-            if offset_in_extent + len(recstr) > lbs:
-                # The next record won't fit in the current extent.
-                # Zero-pad the rest of this extent before advancing,
-                # so any stale bytes from a prior on-disk layout are
-                # cleared.
-                parts.append(b'\x00' * (lbs - offset_in_extent))
-                dir_extent += 1
-                offset_in_extent = 0
-            parts.append(recstr)
-            offset_in_extent += len(recstr)
-
-        # Zero-pad from the end of the last record through the end of
-        # parent.data_length.  data_length tracks the in-memory extent
-        # span (the writer maintains it through _add_child overflow and
-        # remove_child underflow); the on-disk parser will read up to
-        # this many bytes, so every byte in that range must be either a
-        # valid record or part of the zero-padding tail.
-        last_byte = dir_extent * lbs + offset_in_extent
-        end_byte = first_extent * lbs + parent.data_length
-        if last_byte < end_byte:
-            parts.append(b'\x00' * (end_byte - last_byte))
-
-        self._cdfp.seek(first_extent * lbs)
-        self._cdfp.write(b''.join(parts))
-
-    def _rewrite_subdir_dotdots(self, parent):
-        # type: (dr.DirectoryRecord) -> None
-        """
-        Patch each subdirectory of `parent` so its on-disk dotdot
-        record matches the in-memory dotdot.  Each subdirectory's
-        dotdot record carries `parent.data_length` (the "size of the
-        parent's directory data extent" field per ISO9660); when
-        `_remove_child`'s underflow handler or `_add_child`'s overflow
-        handler changes parent.data_length, it updates each
-        subdirectory's in-memory dotdot to match -- but those dotdot
-        records live in their respective subdirectories' own extents
-        on disk, which `modify_file_in_place` does not otherwise
-        rewrite.  Without this writeback the on-disk dotdots claim a
-        stale parent data_length.  Real parsers don't use the field
-        for navigation (they follow dotdot.extent_location and bound
-        reads via the grandparent's record of the parent), but the
-        on-disk state is spec-inconsistent.
-
-        Idempotent: subdirectories whose in-memory dotdot already
-        matches the on-disk bytes get the same bytes written back.
-
-        Args:
-            parent: The DirectoryRecord whose subdirectories' dotdot
-                records should be brought up to date on disk.
-        Returns:
-            Nothing.
-        """
-        lbs = self.logical_block_size
-        for subdir in parent._subdir_children:
-            if len(subdir.children) < 2:
-                continue
-            dot = subdir.children[0]
-            dotdot = subdir.children[1]
-            # dotdot lives at offset dot.dr_len within subdir's first
-            # extent (it is always the second record, right after dot).
-            offset = subdir.extent_location() * lbs + dot.dr_len
-            self._cdfp.seek(offset)
-            self._cdfp.write(dotdot.record())
+        _do_modify_file_in_place(self, self._cdfp, fp, length,
+                                 iso_path=iso_path, rr_path=rr_path,
+                                 joliet_path=joliet_path, udf_path=udf_path)
 
     def _update_file_contents(self, fp, length, manage_fp, iso_path, rr_path,
                               joliet_path, udf_path):
@@ -6029,8 +6020,10 @@ class PyCdlib:
         if iso_path is None and joliet_path is None and udf_path is None:
             raise pycdlibexception.PyCdlibInvalidInput('Either iso_path or joliet_path must be passed')
 
-        num_bytes_to_remove = 0
+        # Check every path that was passed before removing anything, so that
+        # a problem with one of them leaves the ISO as it was.
 
+        child = None  # type: Optional[dr.DirectoryRecord]
         if iso_path is not None:
             iso_path_bytes = utils.normpath(iso_path)
 
@@ -6045,6 +6038,48 @@ class PyCdlib:
             if len(child.children) > 2:
                 raise pycdlibexception.PyCdlibInvalidInput('Directory must be empty to use rm_directory')
 
+        joliet_child = None  # type: Optional[dr.DirectoryRecord]
+        if joliet_path is not None:
+            joliet_path_bytes = self._normalize_joliet_path(joliet_path)
+
+            if joliet_path_bytes == b'/':
+                raise pycdlibexception.PyCdlibInvalidInput('Cannot remove base directory')
+
+            joliet_child = self._find_joliet_record(joliet_path_bytes)
+
+            if not joliet_child.is_dir():
+                raise pycdlibexception.PyCdlibInvalidInput('Cannot remove a file with rm_directory (try rm_file instead)')
+
+            if len(joliet_child.children) > 2:
+                raise pycdlibexception.PyCdlibInvalidInput('Directory must be empty to use rm_directory')
+
+        udf_target = None  # type: Optional[Tuple[udfmod.UDFFileEntry, udfmod.UDFFileIdentifierDescriptor]]
+        if udf_path is not None:
+            if self.udf_root is None:
+                raise pycdlibexception.PyCdlibInvalidInput('Can only specify a UDF path for a UDF ISO')
+
+            udf_path_bytes = utils.normpath(udf_path)
+
+            if udf_path_bytes == b'/':
+                raise pycdlibexception.PyCdlibInvalidInput('Cannot remove base directory')
+
+            (udf_name, udf_parent) = self._udf_name_and_parent_from_path(udf_path_bytes)
+
+            # The identifiers are stored in the encoding of the File Identifier
+            # Descriptor, which only matches the UTF-8 path for ASCII names.
+            udf_ident = udf_parent.find_file_ident_desc_by_name(udf_name)
+            if not udf_ident.is_dir():
+                raise pycdlibexception.PyCdlibInvalidInput('Cannot remove a file with rm_directory (try rm_file instead)')
+
+            # An empty UDF directory still has the entry for its parent.
+            if udf_ident.file_entry is not None and len(udf_ident.file_entry.fi_descs) > 1:
+                raise pycdlibexception.PyCdlibInvalidInput('Directory must be empty to use rm_directory')
+
+            udf_target = (udf_parent, udf_ident)
+
+        num_bytes_to_remove = 0
+
+        if child is not None:
             num_bytes_to_remove += self._remove_child_from_dr(child,
                                                               child.index_in_parent)
 
@@ -6101,25 +6136,11 @@ class PyCdlib:
                 for ce_area in child.rock_ridge.ce_areas:
                     ce_area.block.remove_entry(ce_area.offset, ce_area.length)
 
-        if joliet_path is not None:
-            num_bytes_to_remove += self._rm_joliet_dir(self._normalize_joliet_path(joliet_path))
+        if joliet_child is not None:
+            num_bytes_to_remove += self._rm_joliet_dir(joliet_child)
 
-        if udf_path is not None:
-            if self.udf_root is None:
-                raise pycdlibexception.PyCdlibInvalidInput('Can only specify a UDF path for a UDF ISO')
-
-            udf_path_bytes = utils.normpath(udf_path)
-
-            if udf_path_bytes == b'/':
-                raise pycdlibexception.PyCdlibInvalidInput('Cannot remove base directory')
-
-            (udf_name, udf_parent) = self._udf_name_and_parent_from_path(udf_path_bytes)
-
-            # The identifiers are stored in the encoding of the File Identifier
-            # Descriptor, which only matches the UTF-8 path for ASCII names.
-            udf_ident = udf_parent.find_file_ident_desc_by_name(udf_name)
-            if not udf_ident.is_dir():
-                raise pycdlibexception.PyCdlibInvalidInput('Cannot remove a file with rm_directory (try rm_file instead)')
+        if udf_target is not None:
+            (udf_parent, udf_ident) = udf_target
             num_extents_to_remove = udf_parent.remove_file_ident_desc_by_name(udf_ident.fi,
                                                                               self.logical_block_size)
             # Remove space (if necessary) in the parent File Identifier

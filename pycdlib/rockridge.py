@@ -2585,7 +2585,7 @@ class RockRidge:
     """A class representing Rock Ridge entries."""
     __slots__ = ('_initialized', 'dr_entries', 'ce_entries', 'cl_to_moved_dr',
                  'moved_to_cl_dr', 'parent_link', 'rr_version', 'ce_areas',
-                 'bytes_to_skip', '_full_name')
+                 'bytes_to_skip', '_full_name', '_version_from_sizes')
 
     def __init__(self):
         # type: () -> None
@@ -2601,6 +2601,9 @@ class RockRidge:
         self.moved_to_cl_dr = None  # type: Optional[dr.DirectoryRecord]
         self.parent_link = None  # type: Optional[dr.DirectoryRecord]
         self.rr_version = ''
+        # Whether rr_version was settled by the length of a PX or SF record,
+        # and not just guessed from the other records; see parse().
+        self._version_from_sizes = False
         # The continuation entries may be split across several areas, each
         # linked to the next by a CE record; see add_ce_area().
         self.ce_areas = []  # type: List[RockRidgeContinuationArea]
@@ -2790,36 +2793,41 @@ class RockRidge:
         # |    ER Desc string          |  RRIP_1991A   |  RRIP_1991A   |  IEEE_P1282   |
         # +----------------------------+---------------+---------------+---------------+
         #
-        # While that is a good start, we don't live in an ideal world.  In
-        # particular, we've seen ISOs in the wild (OpenSolaris 2008) that put an
-        # RR record into an otherwise 1.12 Rock Ridge entry.  So we'll use the
-        # above as a hint, and allow for some wiggle room.
-
-        if px_record_length == 44 or sf_record_length == 21 or has_es_record or er_id == EXT_ID_112:
-            this_call_version = '1.12'
+        # While that is a good start, we don't live in an ideal world.  We've
+        # seen ISOs in the wild that put an RR record into an otherwise 1.12
+        # Rock Ridge entry (OpenSolaris 2008), and ones that use the
+        # IEEE_P1282 identifier with 36-byte PX records (NetBSD 10.1).  What
+        # we write back out depends on the version, and the only part of that
+        # which the version changes for a record we parsed is the size of the
+        # PX and SF records.  So the lengths of those records settle the
+        # version, and the ES and ER records are only a hint for when there
+        # is no PX or SF record to go by.
+        #
+        # parse() runs once for the System Use area in the directory record
+        # and again for each continuation area, and the records can be in any
+        # of them.  A later call is allowed to raise the version, but never
+        # to lower it, with one exception: a version that was only a hint
+        # gives way to the first one that comes from a length.
+        if px_record_length == 44 or sf_record_length == 21:
+            sized_version = '1.12'
         elif sf_record_length == 12:
-            this_call_version = '1.10'
+            sized_version = '1.10'
+        elif px_record_length == 36:
+            sized_version = '1.09'
         else:
-            this_call_version = '1.09'
+            sized_version = ''
 
-        if continuation:
-            # parse() runs once for the inline DR area (continuation=False)
-            # and a second time for the CE block (continuation=True).
-            # The 1.09 / 1.10 / 1.12 signals can appear on either side --
-            # e.g. an ISO whose 44-byte PX is inline but whose CE block
-            # carries only NM/SL records would, on the second call, see
-            # no 1.12 evidence and (without this guard) demote
-            # rr_version back to '1.09'.  That demotion silently
-            # downsizes the PX record on write, which produces an ISO
-            # with a dr_len longer than the bytes actually emitted (the
-            # tail then bleeds into the next record on re-parse).  Only
-            # let the continuation pass *upgrade* rr_version, never
-            # downgrade it.
-            ranks = {'1.09': 0, '1.10': 1, '1.12': 2}
-            if ranks[this_call_version] > ranks[self.rr_version]:
-                self.rr_version = this_call_version
-        else:
-            self.rr_version = this_call_version
+        ranks = {'': -1, '1.09': 0, '1.10': 1, '1.12': 2}
+        if sized_version:
+            if not self._version_from_sizes or ranks[sized_version] > ranks[self.rr_version]:
+                self.rr_version = sized_version
+            self._version_from_sizes = True
+        elif not self._version_from_sizes:
+            hinted_version = '1.09'
+            if has_es_record or er_id == EXT_ID_112:
+                hinted_version = '1.12'
+            if ranks[hinted_version] > ranks[self.rr_version]:
+                self.rr_version = hinted_version
 
         namelist = [nm.posix_name for nm in self.dr_entries.nm_records]
         if self.ce_entries is not None:

@@ -328,6 +328,23 @@ def test_tag_parse():
     assert(tag.tag_location == 0)
     assert(tag._initialized)
 
+def test_tag_record_crc_length_longer_than_descriptor():
+    # A tag that was parsed with a CRC over more bytes than the descriptor
+    # it is written back with gets a CRC over just that descriptor.
+    orig = pycdlib.udf.UDFTag()
+    orig.new(2)
+    data = b'\x01\x02\x00\x00'
+
+    tag = pycdlib.udf.UDFTag()
+    tag.parse(orig.record(data) + data, 0)
+    assert(tag.desc_crc_length == 4)
+
+    rec = tag.record(data[:2])
+
+    tag2 = pycdlib.udf.UDFTag()
+    tag2.parse(rec + data[:2], 0)
+    assert(tag2.desc_crc_length == 2)
+
 def test_tag_record_not_initialized():
     tag = pycdlib.udf.UDFTag()
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInternalError) as excinfo:
@@ -2064,6 +2081,27 @@ def test_file_entry_track_file_ident_desc_not_initialized():
         entry.track_file_ident_desc(None)
     assert(str(excinfo.value) == 'UDF File Entry not initialized')
 
+def test_file_entry_forget_deleted_file_ident_desc_not_initialized():
+    entry = pycdlib.udf.UDFFileEntry()
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInternalError) as excinfo:
+        entry.forget_deleted_file_ident_desc(None, None, 2048)
+    assert(str(excinfo.value) == 'UDF File Entry not initialized')
+
+def test_file_entry_forget_deleted_file_ident_desc_too_long():
+    # The length of a directory comes off of the disk, so it can be less
+    # than the length of what was parsed out of the directory.
+    entry = pycdlib.udf.UDFFileEntry()
+    entry.new(0, 'dir', None, 2048)
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
+        entry.forget_deleted_file_ident_desc(entry.info_len + 4, entry.alloc_descs[0], 2048)
+    assert(str(excinfo.value) == 'UDF directory is shorter than the File Identifiers in it')
+
+def test_file_ident_is_deleted_not_initialized():
+    fi_desc = pycdlib.udf.UDFFileIdentifierDescriptor()
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInternalError) as excinfo:
+        fi_desc.is_deleted()
+    assert(str(excinfo.value) == 'UDF File Identifier Descriptor not initialized')
+
 def test_file_entry_is_dot_not_initialized():
     entry = pycdlib.udf.UDFFileEntry()
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInternalError) as excinfo:
@@ -2085,9 +2123,9 @@ def test_file_ident_parse_initialized_twice():
     entry.new(0, 'dir', None, 2048)
 
     fi = pycdlib.udf.UDFFileIdentifierDescriptor()
-    fi.parse(b'\x00'*16 + b'\x01\x00\x08\x00' + b'\x00'*16 + b'\x00\x00', 0, tag, entry)
+    fi.parse(b'\x00'*16 + b'\x01\x00\x08\x00' + b'\x00'*16 + b'\x00\x00', 0, tag, entry, False)
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInternalError) as excinfo:
-        fi.parse(b'\x00'*16 + b'\x01\x00\x08\x00' + b'\x00'*16 + b'\x00\x00', 0, tag, entry)
+        fi.parse(b'\x00'*16 + b'\x01\x00\x08\x00' + b'\x00'*16 + b'\x00\x00', 0, tag, entry, False)
     assert(str(excinfo.value) == 'UDF File Identifier Descriptor already initialized')
 
 def test_file_ident_parse_bad_file_version():
@@ -2099,7 +2137,7 @@ def test_file_ident_parse_bad_file_version():
 
     fi = pycdlib.udf.UDFFileIdentifierDescriptor()
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
-        fi.parse(b'\x00'*16 + b'\x00\x00\x08\x00' + b'\x00'*16 + b'\x00\x00', 0, tag, entry)
+        fi.parse(b'\x00'*16 + b'\x00\x00\x08\x00' + b'\x00'*16 + b'\x00\x00', 0, tag, entry, False)
     assert(str(excinfo.value) == 'File Identifier Descriptor file version number not 1')
 
 def test_file_ident_parse_bad_encoding():
@@ -2111,7 +2149,7 @@ def test_file_ident_parse_bad_encoding():
 
     fi = pycdlib.udf.UDFFileIdentifierDescriptor()
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
-        fi.parse(b'\x00'*16 + b'\x01\x00\x00\x01' + b'\x00'*16 + b'\x00\x00\x00', 0, tag, entry)
+        fi.parse(b'\x00'*16 + b'\x01\x00\x00\x01' + b'\x00'*16 + b'\x00\x00\x00', 0, tag, entry, False)
     assert(str(excinfo.value) == 'Only UDF File Identifier Descriptor Encodings 8 or 16 are supported')
 
 def test_file_ident_parse_impl_use_too_large():
@@ -2126,7 +2164,7 @@ def test_file_ident_parse_impl_use_too_large():
     # must raise a PyCdlibInvalidISO rather than an unhandled IndexError.
     data = b'\x00'*16 + b'\x01\x00\x00\x00' + b'\x00'*16 + b'\xff\xff'
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
-        fi.parse(data, 0, tag, entry)
+        fi.parse(data, 0, tag, entry, False)
     assert(str(excinfo.value) == 'Not enough bytes for UDF File Identifier Descriptor')
 
 def test_file_ident_parse_file_ident_too_large():
@@ -2141,7 +2179,7 @@ def test_file_ident_parse_file_ident_too_large():
     # raise a PyCdlibInvalidISO rather than silently returning a short name.
     data = b'\x00'*16 + b'\x01\x00\x00\x08' + b'\x00'*16 + b'\x00\x00' + b'\x08foo'
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
-        fi.parse(data, 0, tag, entry)
+        fi.parse(data, 0, tag, entry, False)
     assert(str(excinfo.value) == 'Not enough bytes for UDF File Identifier Descriptor')
 
 def test_file_ident_parse_nonparent_missing_encoding_byte():
@@ -2157,7 +2195,7 @@ def test_file_ident_parse_nonparent_missing_encoding_byte():
     # IndexError.
     data = b'\x00'*16 + b'\x01\x00\x00\x00' + b'\x00'*16 + b'\x04\x00' + b'\x00'*4
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
-        fi.parse(data, 0, tag, entry)
+        fi.parse(data, 0, tag, entry, False)
     assert(str(excinfo.value) == 'UDF File Identifier Descriptor has an empty File Identifier')
 
 def test_file_ident_parse_truncated_header():
@@ -2171,7 +2209,7 @@ def test_file_ident_parse_truncated_header():
     # Buffer shorter than the fixed descriptor header; this must raise a
     # PyCdlibInvalidISO rather than an unhandled struct.error from unpack_from.
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
-        fi.parse(b'\x00'*20, 0, tag, entry)
+        fi.parse(b'\x00'*20, 0, tag, entry, False)
     assert(str(excinfo.value) == 'Not enough bytes for UDF File Identifier Descriptor')
 
 def test_parse_allocation_descriptors_length_too_large():
@@ -2246,7 +2284,7 @@ def test_file_ident_record_bad_encoding():
     entry.new(0, 'dir', None, 2048)
 
     fi = pycdlib.udf.UDFFileIdentifierDescriptor()
-    fi.parse(b'\x00'*16 + b'\x01\x00\x08\x01' + b'\x00'*16 + b'\x00\x00\x00', 0, tag, entry)
+    fi.parse(b'\x00'*16 + b'\x01\x00\x08\x01' + b'\x00'*16 + b'\x00\x00\x00', 0, tag, entry, False)
     fi.encoding = 'bad'
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInternalError) as excinfo:
         fi.record()
@@ -2257,6 +2295,35 @@ def test_file_ident_extent_location_not_initialized():
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInternalError) as excinfo:
         fi.extent_location()
     assert(str(excinfo.value) == 'UDF File Identifier not initialized')
+
+def test_file_ident_length_not_initialized():
+    fi = pycdlib.udf.UDFFileIdentifierDescriptor()
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInternalError) as excinfo:
+        fi.length()
+    assert(str(excinfo.value) == 'UDF File Identifier Descriptor not initialized')
+
+def test_file_ident_length():
+    # The fixed fields take up 38 bytes, a name has one byte in front of it
+    # for the encoding, and the whole thing is padded out to 4 bytes.
+    fi = pycdlib.udf.UDFFileIdentifierDescriptor()
+    fi.new(False, False, b'foo', None)
+    assert(fi.length() == 44)
+    assert(len(fi.record()) == 44)
+
+def test_file_ident_length_parent():
+    # A parent has no name at all.
+    fi = pycdlib.udf.UDFFileIdentifierDescriptor()
+    fi.new(True, True, b'', None)
+    assert(fi.length() == 40)
+    assert(len(fi.record()) == 40)
+
+def test_file_ident_length_impl_use():
+    fi = pycdlib.udf.UDFFileIdentifierDescriptor()
+    fi.new(False, False, b'foo', None)
+    fi.impl_use = b'\x00' * 5
+    fi.len_impl_use = 5
+    assert(fi.length() == 48)
+    assert(len(fi.record()) == 48)
 
 def test_file_ident_new_initialized_twice():
     fi = pycdlib.udf.UDFFileIdentifierDescriptor()
@@ -2902,6 +2969,81 @@ def test_extended_file_entry_new_default_creation_time():
     assert(ef.desc_tag.tag_ident == 266)
     assert(ef.creation_time is not None)
 
+def test_extended_file_entry_set_data_length_keeps_stream_length():
+    # The Object Size also counts the named streams of a file, which
+    # pycdlib leaves alone, so whatever they add up to has to stay.
+    ef = pycdlib.udf.UDFExtendedFileEntry()
+    ef.new(5000, 'file', None, 2048)
+    assert(ef.obj_size == 5000)
+    ef.obj_size = 5300
+
+    ef.set_data_length(100)
+    assert(ef.info_len == 100)
+    assert(ef.obj_size == 400)
+    assert(ef.log_block_recorded == 1)
+
+    ef.set_data_length(4096)
+    assert(ef.obj_size == 4396)
+    assert(ef.log_block_recorded == 2)
+
+def test_extended_file_entry_set_data_length_object_size_too_small():
+    # An Object Size that is less than the Information Length is not
+    # valid, and is not carried over.
+    ef = pycdlib.udf.UDFExtendedFileEntry()
+    ef.new(5000, 'file', None, 2048)
+    ef.obj_size = 0
+
+    ef.set_data_length(100)
+    assert(ef.info_len == 100)
+    assert(ef.obj_size == 100)
+
+def test_extended_file_entry_remove_file_ident_desc_object_size_too_small():
+    # Earlier versions of pycdlib wrote directories with an Object Size
+    # of 0.  Removing an entry from one of those must not take the Object
+    # Size below 0.
+    ef = pycdlib.udf.UDFExtendedFileEntry()
+    ef.new(0, 'dir', None, 2048)
+    for name in (b'foo', b'bar'):
+        fi = pycdlib.udf.UDFFileIdentifierDescriptor()
+        fi.new(False, False, name, ef)
+        ef.add_file_ident_desc(fi, 2048)
+    assert(ef.info_len == 88)
+    assert(ef.obj_size == 88)
+    ef.obj_size = 0
+
+    ef.remove_file_ident_desc_by_name(b'foo', 2048)
+    assert(ef.info_len == 44)
+    assert(ef.obj_size == 44)
+    assert(ef.log_block_recorded == 1)
+    assert(len(ef.record()) > 0)
+
+def test_file_entry_embedded_dir_file_ident_desc_extents():
+    # A directory that is embedded in its File Entry takes up no blocks of
+    # its own, and says so in the number of blocks recorded.  The number of
+    # extents that adding or removing an entry reports must not be worked
+    # out from that.
+    fe = pycdlib.udf.UDFFileEntry()
+    fe.new(0, 'dir', None, 2048)
+    fe.icb_tag.flags |= 3
+    inline_ad = pycdlib.udf.UDFInlineAD()
+    inline_ad.new(0, 0, 176)
+    fe.alloc_descs = [inline_ad]
+    fe.log_block_recorded = 0
+
+    parent = pycdlib.udf.UDFFileIdentifierDescriptor()
+    parent.new(True, True, b'', None)
+    assert(fe.add_file_ident_desc(parent, 2048) == 1)
+
+    fi = pycdlib.udf.UDFFileIdentifierDescriptor()
+    fi.new(False, False, b'foo', fe)
+    assert(fe.add_file_ident_desc(fi, 2048) == 0)
+    assert(fe.info_len == 84)
+    assert(fe.log_block_recorded == 0)
+
+    assert(fe.remove_file_ident_desc_by_name(b'foo', 2048) == 0)
+    assert(fe.info_len == 40)
+    assert(fe.log_block_recorded == 0)
+
 def test_extended_file_entry_inherits_runtime_interface():
     # Sanity: methods inherited from UDFFileEntry must work on EFE instances.
     tag = pycdlib.udf.UDFTag()
@@ -2982,6 +3124,86 @@ def test_parse_udf_vol_descs_no_pvd():
         pycdlib.udf.parse_udf_vol_descs(_udf_descriptor_with_tag(8) + b'\x00'*2048, 0, 512)
     assert(str(excinfo.value) == 'At least one UDF Primary Volume Descriptor required')
 
+def _udf_required_descriptors():
+    # Build the descriptors that a usable sequence has to have, one per
+    # 512-byte block, with nothing to end the sequence.
+    pvd = pycdlib.udf.UDFPrimaryVolumeDescriptor()
+    pvd.new('ident')
+    data = pvd.record().ljust(512, b'\x00')
+
+    part = pycdlib.udf.UDFPartitionVolumeDescriptor()
+    part.new(2)
+    data += part.record().ljust(512, b'\x00')
+
+    lvd = pycdlib.udf.UDFLogicalVolumeDescriptor()
+    lvd.new('ident')
+    lvd.add_partition_map(1)
+    data += lvd.record().ljust(512, b'\x00')
+
+    return data
+
+def test_parse_udf_vol_descs_unrecorded_sector():
+    # An unrecorded (all-zero) sector ends the sequence just like a
+    # Terminating Descriptor does (ECMA-167, Part 3, 8.4.2).  The tag
+    # after it is never looked at.
+    data = _udf_required_descriptors() + b'\x00'*512 + _udf_descriptor_with_tag(99)
+    descs = pycdlib.udf.parse_udf_vol_descs(data, 0, 512)
+    assert(len(descs.pvds) == 1)
+    assert(len(descs.partitions) == 1)
+    assert(len(descs.logical_volumes) == 1)
+    assert(not descs.terminator.initialized)
+    assert(not descs.desc_pointer.initialized)
+
+def test_parse_udf_vol_descs_end_of_extent():
+    # The end of the extent ends the sequence too.
+    descs = pycdlib.udf.parse_udf_vol_descs(_udf_required_descriptors(), 0, 512)
+    assert(len(descs.pvds) == 1)
+    assert(len(descs.partitions) == 1)
+    assert(len(descs.logical_volumes) == 1)
+    assert(not descs.terminator.initialized)
+    assert(not descs.desc_pointer.initialized)
+
+def test_parse_udf_vol_descs_truncated_tag():
+    # Fewer bytes than a tag takes is not the end of an extent, it is a
+    # truncated ISO.
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
+        pycdlib.udf.parse_udf_vol_descs(_udf_required_descriptors() + b'\x00'*8, 0, 512)
+    assert(str(excinfo.value) == 'Not enough bytes for UDF Descriptor Tag')
+
+def test_parse_udf_vol_descs_only_pvd():
+    # A sequence does not have to have a Partition Descriptor or a Logical
+    # Volume Descriptor to be parsed; it is up to the caller to insist on
+    # them for the sequence that it is going to use.
+    pvd = pycdlib.udf.UDFPrimaryVolumeDescriptor()
+    pvd.new('ident')
+
+    descs = pycdlib.udf.parse_udf_vol_descs(pvd.record().ljust(512, b'\x00'), 0, 512)
+    assert(len(descs.pvds) == 1)
+    assert(len(descs.partitions) == 0)
+    assert(len(descs.logical_volumes) == 0)
+
+def test_parse_udf_vol_descs_tag_ident_zero():
+    # A tag that is otherwise valid but has an identifier of 0 is not an
+    # unrecorded sector, so it is rejected like any other unknown identifier.
+    with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
+        pycdlib.udf.parse_udf_vol_descs(_udf_descriptor_with_tag(0) + b'\x00'*2048, 0, 512)
+    assert(str(excinfo.value) == 'UDF Tag identifier not 0')
+
+def test_descriptor_sequence_assign_desc_extents_pointer_last():
+    seq = pycdlib.udf.UDFDescriptorSequence()
+    pvd = pycdlib.udf.UDFPrimaryVolumeDescriptor()
+    pvd.new('ident')
+    seq.pvds.append(pvd)
+    impl_use = pycdlib.udf.UDFImplementationUseVolumeDescriptor()
+    impl_use.new('ident')
+    seq.impl_use.append(impl_use)
+    seq.desc_pointer.new()
+
+    seq.assign_desc_extents(32)
+    assert(pvd.extent_location() == 32)
+    assert(impl_use.extent_location() == 33)
+    assert(seq.desc_pointer.extent_location() == 34)
+
 def test_parse_udf_vol_descs_two_pvds_with_desc_num_zero():
     pvd1 = pycdlib.udf.UDFPrimaryVolumeDescriptor()
     pvd1.new('ident')
@@ -3021,7 +3243,7 @@ def test_parse_file_set_bad_tag_ident():
 
 def test_parse_file_ident_bad_tag_ident():
     with pytest.raises(pycdlib.pycdlibexception.PyCdlibInvalidISO) as excinfo:
-        pycdlib.udf.parse_file_ident(_udf_descriptor_with_tag(1), 0, 0, None)
+        pycdlib.udf.parse_file_ident(_udf_descriptor_with_tag(1), 0, 0, None, False)
     assert(str(excinfo.value) == 'UDF File Identifier Tag identifier not 257')
 
 def test_udffileentry_find_file_ident_desc_by_name_not_a_dir():

@@ -160,7 +160,7 @@ class DirectoryRecord:
                  'file_unit_size', 'interleave_gap_size', 'len_fi', 'isdir',
                  'orig_extent_loc', 'data_length', 'data_extent_offset',
                  'seqnum', 'is_root', 'parent', 'rock_ridge', 'xa_record',
-                 'file_ident', '_sort_key')
+                 'file_ident', '_sort_key', 'unknown_system_use')
 
     FILE_FLAG_EXISTENCE_BIT = 0
     FILE_FLAG_DIRECTORY_BIT = 1
@@ -201,6 +201,10 @@ class DirectoryRecord:
         self.isdir = False
         self.rock_ridge = None  # type: Optional[rockridge.RockRidge]
         self.xa_record = None  # type: Optional[XARecord]
+        # Whatever is in the System Use area of a record we parsed that is
+        # neither an XA record nor Rock Ridge.  The length of the record
+        # counts it, so it has to be written back out with the record.
+        self.unknown_system_use = b''
         self.inode = None  # type: Optional[inode.Inode]
 
     def parse(self, vd, record, parent, xa=False):
@@ -346,6 +350,8 @@ class DirectoryRecord:
                                       bytes_to_skip,
                                       False,
                                       self._printable_name)
+            else:
+                self.unknown_system_use = record[record_offset:]
 
         if self.xattr_len != 0:
             if self.file_flags & (1 << self.FILE_FLAG_RECORD_BIT):
@@ -811,9 +817,22 @@ class DirectoryRecord:
         # see if the child to be added is a duplicate with the entry that
         # bisect_left returned.
         index = bisect.bisect_left(self.children, child)
+        # An Associated File has the same name as the file it goes with, so
+        # it is never a duplicate.  ECMA-119, 9.3 says that its record comes
+        # before the record of that file, so step over any that are here.
+        while index != len(self.children) and self.children[index].file_ident == child.file_ident and self.children[index].is_associated_file():
+            index += 1
         if index != len(self.children) and self.children[index].file_ident == child.file_ident:
-            if not self.children[index].is_associated_file() and not child.is_associated_file():
-                if not (self.rock_ridge is not None and self.file_identifier() == b'RR_MOVED'):
+            if not child.is_associated_file():
+                # Directories relocated to RR_MOVED from different parents
+                # can end up with the same name there.  pycdlib renames a
+                # directory that it relocates, but tolerate ISOs that did
+                # not; check_overflow is only False while parsing.  Anything
+                # else under RR_MOVED follows the usual rules.
+                in_rr_moved = self.rock_ridge is not None and self.file_identifier() == b'RR_MOVED'
+                both_dirs = child.is_dir() and self.children[index].is_dir()
+                relocated_dup = not check_overflow and in_rr_moved and both_dirs
+                if not relocated_dup:
                     if not allow_duplicate:
                         raise pycdlibexception.PyCdlibInvalidInput('Failed adding duplicate name to parent')
 
@@ -889,9 +908,6 @@ class DirectoryRecord:
         Returns:
             True if the name is already in use, False otherwise.
         """
-        if self.rock_ridge is not None and self.file_identifier() == b'RR_MOVED':
-            return False
-
         # The children are sorted by _sort_key, which for a real name is the
         # file identifier prefixed by 0xff; see __lt__.
         key = b'\xff' + file_ident
@@ -1040,6 +1056,25 @@ class DirectoryRecord:
         # but that list is typically tiny (handful of subdirs per parent).
         if child.is_dir() and not child.is_dot() and not child.is_dotdot():
             self._subdir_children.remove(child)
+
+        # Likewise for rr_children, or a Rock Ridge path would still find
+        # the child after it is gone.  The list is sorted by Rock Ridge name,
+        # and more than one child can have the same name (a file and its
+        # Associated File), so find the name and then this very child.
+        if child.rock_ridge is not None and not child.is_dot() and not child.is_dotdot():
+            rr_name = child.rock_ridge.name()
+            lo = 0
+            hi = len(self.rr_children)
+            while lo < hi:
+                mid = (lo + hi) // 2
+                rr = self.rr_children[mid].rock_ridge
+                if rr is not None and rr.name() < rr_name:
+                    lo = mid + 1
+                else:
+                    hi = mid
+            while self.rr_children[lo] is not child:
+                lo += 1
+            del self.rr_children[lo]
 
         # We now have to check if we need to remove a logical block.
         # We have to iterate over the entire list again, because where we
@@ -1209,7 +1244,7 @@ class DirectoryRecord:
                                self.date.record(), self.file_flags,
                                self.file_unit_size, self.interleave_gap_size,
                                self.seqnum, utils.swab_16bit(self.seqnum),
-                               self.len_fi) + self.file_ident + padstr + xa_rec + rr_rec]
+                               self.len_fi) + self.file_ident + padstr + xa_rec + rr_rec + self.unknown_system_use]
 
         outlist.append(b'\x00' * (len(outlist[0]) % 2))
 
