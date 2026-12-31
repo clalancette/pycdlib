@@ -18,6 +18,7 @@
 Classes and utilities for ISO date support.
 """
 
+import datetime
 import functools
 import struct
 import time
@@ -238,6 +239,28 @@ class VolumeDescriptorDate:
             raise pycdlibexception.PyCdlibInternalError('This Volume Descriptor Date is not initialized')
 
         return self.date_str
+
+    def to_datetime(self):
+        # type: () -> datetime.datetime | None
+        """
+        Convert the date to a timezone-aware datetime using the recorded offset.
+
+        Returns:
+            A datetime with the ISO timestamp's precision, or None if the date
+            was not specified.
+        Raises:
+            ValueError: The recorded fields cannot be represented by datetime.
+        """
+        if not self._initialized:
+            raise pycdlibexception.PyCdlibInternalError('This Volume Descriptor Date is not initialized')
+
+        if self.year == 0:
+            return None
+
+        offset = datetime.timezone(datetime.timedelta(minutes=self.gmtoffset * 15))
+        return datetime.datetime(self.year, self.month, self.dayofmonth,
+                                 self.hour, self.minute, self.second,
+                                 self.hundredthsofsecond * 10_000, tzinfo=offset)
 
     def new(self, tm):
         # type: (float) -> None
