@@ -555,6 +555,28 @@ def test_timestamp_new_initialized_twice():
         ts.new(time.time())
     assert(str(excinfo.value) == 'UDF Timestamp already initialized')
 
+def test_timestamp_new_tz_west_of_utc(set_tz):
+    # EST is 5 hours behind UTC, and UDF records that in minutes.
+    set_tz('EST')
+    ts = pycdlib.udf.UDFTimestamp()
+    ts.new(1546914300)
+    assert(ts.tz == -300)
+
+    ts2 = pycdlib.udf.UDFTimestamp()
+    ts2.parse(ts.record())
+    assert(ts2 == ts)
+
+def test_timestamp_new_tz_east_of_utc(set_tz):
+    # JST is 9 hours ahead of UTC, and UDF records that in minutes.
+    set_tz('JST')
+    ts = pycdlib.udf.UDFTimestamp()
+    ts.new(1546914300)
+    assert(ts.tz == 540)
+
+    ts2 = pycdlib.udf.UDFTimestamp()
+    ts2.parse(ts.record())
+    assert(ts2 == ts)
+
 def test_timestamp_equal():
     ts = pycdlib.udf.UDFTimestamp()
     ts.new(time.time())
