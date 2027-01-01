@@ -293,12 +293,19 @@ def _do_modify_file_in_place(iso, isofp, fp, length, iso_path=None,
     # sorted order -- writing to the computed offset then corrupts
     # whichever sibling actually sits at that on-disk position
     # (issue #122).  Rewrite the parent's full child list instead.
+    #
+    # Rewriting a directory writes all of its records, and several links to
+    # the file can be in the same directory, so give every record its new
+    # length before writing any of them.
+    for record, is_pvd_unused in child.inode.linked_records:
+        if isinstance(record, (dr.DirectoryRecord, udfmod.UDFFileEntry)):
+            record.set_data_length(length)
+
     rewritten_parents = set()  # type: set
     for record, is_pvd_unused in child.inode.linked_records:
         if isinstance(record, dr.DirectoryRecord):
             if record.parent is None:
                 raise pycdlibexception.PyCdlibInternalError('Modifying file with empty parent')
-            record.set_data_length(length)
             # Walk up the parent chain, rewriting each ancestor's
             # extent.  The immediate parent's rewrite captures the
             # modified file's new data_length; each higher
@@ -325,7 +332,6 @@ def _do_modify_file_in_place(iso, isofp, fp, length, iso_path=None,
                 _rewrite_subdir_dotdots(iso, isofp, node)
                 node = node.parent
         elif isinstance(record, udfmod.UDFFileEntry):
-            record.set_data_length(length)
             abs_offset = record.extent_location() * iso.logical_block_size
             isofp.seek(abs_offset)
             isofp.write(record.record())

@@ -3167,6 +3167,34 @@ def test_new_in_place_editor_shrinks_across_extent_boundary(tmpdir):
     assert buf.getvalue() == b'b' * 100
     iso2.close()
 
+@pytest.mark.parametrize('new', [b'new\n', b'n'*100])
+def test_new_in_place_editor_modify_file_hard_links(tmpdir, new):
+    # Every link to the file has to get the new length, also when several of
+    # them are in the same directory.
+    iso_path = str(tmpdir.join('test.iso'))
+    iso = pycdlib.PyCdlib()
+    iso.new(joliet=3)
+    iso.add_directory('/DIR1', joliet_path='/dir1')
+    iso.add_fp(io.BytesIO(b'o'*50), 50, '/FOO.;1', joliet_path='/foo')
+    iso.add_hard_link(iso_old_path='/FOO.;1', iso_new_path='/BAR.;1')
+    iso.add_hard_link(iso_old_path='/FOO.;1', iso_new_path='/DIR1/BAZ.;1')
+    iso.add_hard_link(iso_old_path='/FOO.;1', joliet_new_path='/bar')
+    iso.write(iso_path)
+    iso.close()
+
+    with pycdlib.InPlaceEditor(iso_path) as ed:
+        ed.modify_file(io.BytesIO(new), len(new), iso_path='/FOO.;1')
+
+    iso = pycdlib.PyCdlib()
+    iso.open(iso_path)
+    for path in ({'iso_path': '/FOO.;1'}, {'iso_path': '/BAR.;1'},
+                 {'iso_path': '/DIR1/BAZ.;1'}, {'joliet_path': '/foo'},
+                 {'joliet_path': '/bar'}):
+        out = io.BytesIO()
+        iso.get_file_from_iso_fp(out, **path)
+        assert(out.getvalue() == new)
+    iso.close()
+
 def test_new_in_place_editor_rejects_growing_across_extent_boundary(tmpdir):
     # Growing across an extent boundary is still rejected -- the
     # next extent on disk belongs to whatever sits after this file
