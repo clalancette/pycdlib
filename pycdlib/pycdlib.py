@@ -524,20 +524,17 @@ def _yield_children(rec, rr):
                     if dotdot.rock_ridge is not None and dotdot.rock_ridge.parent_link_record_exists():
                         continue
 
-                if child.rock_ridge.child_link_record_exists() and \
-                   child.rock_ridge.cl_to_moved_dr is not None and \
-                   child.rock_ridge.cl_to_moved_dr.parent is not None:
-                    # This is a relocated entry.  We want to find the entry this
-                    # was relocated to; we do that by following the child_link,
-                    # then going up to the parent and finding the entry that
-                    # links to the same one as this one.
-                    cl_parent = child.rock_ridge.cl_to_moved_dr.parent
-                    for cl_child in cl_parent.children:
-                        if cl_child.rock_ridge is not None and cl_child.rock_ridge.name() == child.rock_ridge.name():
-                            child = cl_child
-                            break
-                    # If we didn't find the relocated entry in the parent of the
-                    # moved entry, weird; just yield the one we would have anyway.
+                if child.rock_ridge.child_link_record_exists():
+                    # This is a relocated entry.  Yield the directory that it
+                    # was relocated to, and not just any directory next to that
+                    # one with the same name; directories relocated from
+                    # different places can have the same Rock Ridge name.
+                    moved = child.rock_ridge.cl_to_moved_dr
+                    if moved is not None and moved.parent is not None and \
+                       moved.rock_ridge is not None and moved.rock_ridge.name() == child.rock_ridge.name():
+                        child = moved
+                    # If the names don't match, weird; just yield the one we
+                    # would have anyway.
 
         yield child
 

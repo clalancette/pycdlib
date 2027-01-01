@@ -6294,6 +6294,28 @@ def test_new_rr_moved_relocate_duplicate_name():
 
     iso.close()
 
+def test_new_rr_moved_walk_same_name():
+    # Two deep directories with the same Rock Ridge name both get relocated
+    # into RR_MOVED.  Listing each of them has to find its own files.
+    iso = pycdlib.PyCdlib()
+    iso.new(rock_ridge='1.09')
+    for top in ('A', 'B'):
+        path = ''
+        for name in (top, 'DIR2', 'DIR3', 'DIR4', 'DIR5', 'DIR6', 'DIR7', 'DEEP'):
+            path += '/' + name
+            iso.add_directory(path, rr_name=name.lower())
+        iso.add_fp(io.BytesIO(b'foo\n'), 4, path + '/IN' + top + '.;1', rr_name='in' + top.lower())
+    out = io.BytesIO()
+    iso.write_fp(out)
+
+    reopened = pycdlib.PyCdlib()
+    reopened.open_fp(out)
+    for i in (iso, reopened):
+        found = {path: files for path, dirs_unused, files in i.walk(rr_path='/') if files}
+        assert(found == {'/a/dir2/dir3/dir4/dir5/dir6/dir7/deep': ['ina'],
+                         '/b/dir2/dir3/dir4/dir5/dir6/dir7/deep': ['inb']})
+        i.close()
+
 def test_new_rr_moved_parse_duplicate_directory():
     # pycdlib never gives two directories under RR_MOVED the same name, but
     # an ISO that has them like that can still be opened.  Make one by
